@@ -1,0 +1,128 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<abapGit version="v1.0.0" serializer="LCL_OBJECT_MSAG" serializer_version="v1.0.0">
+ <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+  <asx:values>
+   <T100A>
+    <ARBGB>ZCRP_MSG</ARBGB>
+    <MASTERLANG>E</MASTERLANG>
+    <STEXT>Message for CRP</STEXT>
+   </T100A>
+   <T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>000</MSGNR>
+     <TEXT>&amp;1 &amp;2 &amp;3 &amp;4</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>001</MSGNR>
+     <TEXT>Company code &amp;1 does not exist!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>002</MSGNR>
+     <TEXT>Sales organization &amp;1 does not exist for company code &amp;2</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>003</MSGNR>
+     <TEXT>Request &amp;1 saved successfully</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>004</MSGNR>
+     <TEXT>Error when saving request</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>005</MSGNR>
+     <TEXT>Name 1 or First Name contains invalid characters!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>006</MSGNR>
+     <TEXT>Name 2 or Last Name contains invalid characters!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>007</MSGNR>
+     <TEXT>City contains invalid characters!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>008</MSGNR>
+     <TEXT>District contains invalid characters!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>009</MSGNR>
+     <TEXT>Invalid email format!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>010</MSGNR>
+     <TEXT>Telephone number contains invalid characters!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>011</MSGNR>
+     <TEXT>Mobile phone number contains invalid characters!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>012</MSGNR>
+     <TEXT>Fax number contains invalid characters!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>013</MSGNR>
+     <TEXT>Entry &amp;1 does not exist in T005.</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>014</MSGNR>
+     <TEXT>Postal Code &amp;1 does not exist in ADRC.</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>015</MSGNR>
+     <TEXT>Region &amp;1 does not exist in &amp;2!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>016</MSGNR>
+     <TEXT>Time zone &amp;1 does not exist in region &amp;2</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>017</MSGNR>
+     <TEXT>Company Code &amp;1 does not exist in system!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>018</MSGNR>
+     <TEXT>G/L Account Number &amp;1 does not exist in company code &amp;2!</TEXT>
+    </T100>
+   </T100>
+  </asx:values>
+ </asx:abap>
+</abapGit>

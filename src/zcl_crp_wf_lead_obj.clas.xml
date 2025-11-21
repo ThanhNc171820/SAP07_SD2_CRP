@@ -1,0 +1,110 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<abapGit version="v1.0.0" serializer="LCL_OBJECT_CLAS" serializer_version="v1.0.0">
+ <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+  <asx:values>
+   <VSEOCLASS>
+    <CLSNAME>ZCL_CRP_WF_LEAD_OBJ</CLSNAME>
+    <LANGU>E</LANGU>
+    <DESCRIPT>Leading Object for Customer Registration Workflow</DESCRIPT>
+    <STATE>1</STATE>
+    <CLSCCINCL>X</CLSCCINCL>
+    <FIXPT>X</FIXPT>
+    <UNICODE>X</UNICODE>
+   </VSEOCLASS>
+   <DESCRIPTIONS>
+    <SEOCOMPOTX>
+     <CMPNAME>CONSTRUCTOR</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>CONSTRUCTOR</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>CO_CLASSNAME</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Object Type Name</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>CO_WF_TASK_RESULT_APPROVED</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Workflow: Returncode flexible workflow</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>CO_WF_TASK_RESULT_REJECTED</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Workflow: Returncode flexible workflow</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>CREATED</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Triggered for new Customer Request</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>MS_GENERAL</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>General Data</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>MS_HEADER</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Request Header</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>MS_LPOR</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Local Persistent Object Reference</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>MT_FI</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Fi</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>MT_SA</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>sales</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>MV_REQUEST_ID</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Request ID Element</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>RAISE_EVENT_CREATED</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Raise event</DESCRIPT>
+    </SEOCOMPOTX>
+   </DESCRIPTIONS>
+   <DESCRIPTIONS_SUB>
+    <SEOSUBCOTX>
+     <CMPNAME>CONSTRUCTOR</CMPNAME>
+     <SCONAME>IV_REQUEST_ID</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Request ID Element</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>CREATED</CMPNAME>
+     <SCONAME>IV_APPROVER</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>User Name</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>RAISE_EVENT_CREATED</CMPNAME>
+     <SCONAME>ES_RETURN</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Return Parameter</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>RAISE_EVENT_CREATED</CMPNAME>
+     <SCONAME>IV_APPROVER</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>User Name</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>RAISE_EVENT_CREATED</CMPNAME>
+     <SCONAME>IV_REQUEST_ID</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Request ID Element</DESCRIPT>
+    </SEOSUBCOTX>
+   </DESCRIPTIONS_SUB>
+  </asx:values>
+ </asx:abap>
+</abapGit>

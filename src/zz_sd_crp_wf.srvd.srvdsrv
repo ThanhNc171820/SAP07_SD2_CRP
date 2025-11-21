@@ -1,0 +1,7 @@
+@EndUserText.label: 'Service Definition for CRP'
+define service ZZ_SD_CRP_WF {
+  expose ZZC_CRP_HEADER as CRP;
+  expose ZZC_CRP_GEN;
+  expose ZZC_CRP_SA;
+  expose ZZC_CRP_FI;
+}

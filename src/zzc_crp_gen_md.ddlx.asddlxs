@@ -1,0 +1,29 @@
+
+@Metadata.layer: #CUSTOMER
+
+annotate view ZZC_CRP_GEN with
+{
+  @UI.hidden: true
+  ReqId;
+
+  // --- Định nghĩa các cột cho bảng 'GeneralItems' ---
+
+  @UI.lineItem: [{ qualifier: 'GeneralItems', position: 10, label: 'Street', importance: #HIGH }]
+  Street;
+  
+  @UI.lineItem: [{ qualifier: 'GeneralItems', position: 20, label: 'House Number', importance: #HIGH }]
+  HouseNum;
+  
+  @UI.lineItem: [{ qualifier: 'GeneralItems', position: 30, label: 'City' , importance: #HIGH}]
+  City1;
+  
+  @UI.lineItem: [{ qualifier: 'GeneralItems', position: 40, label: 'Postal Code' , importance: #HIGH}]
+  PostCode;
+  
+  @UI.lineItem: [{ qualifier: 'GeneralItems', position: 50, label: 'Region' , importance: #HIGH}]
+  RegionName;
+  
+  @UI.lineItem: [{ qualifier: 'GeneralItems', position: 60, label: 'Country' , importance: #HIGH}]
+  CountryName;
+ 
+}

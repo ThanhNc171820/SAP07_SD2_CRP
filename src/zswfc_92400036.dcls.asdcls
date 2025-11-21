@@ -1,0 +1,11 @@
+@EndUserText.label: 'Generated: Flex Workflow CDS DCL0 for scenario WS92400036'
+@MappingRole: true
+define role ZSWFC_92400036 {
+  grant
+    select
+      on
+        ZSWFC_92400036
+          where
+            WorkflowId IS NULL AND
+            WorkflowId IS NOT NULL;
+}

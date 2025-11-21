@@ -1,0 +1,133 @@
+@Metadata.layer: #CUSTOMER
+/**
+annotate view ZZC_CRP_SA with
+{
+  @UI.hidden: true
+  ReqId;
+
+  // --- Định nghĩa các cột cho bảng 'SalesItems' ---
+  @UI.lineItem: [{ qualifier: 'SalesItems', position: 10, label: 'Sales Org.' , importance: #HIGH}]
+  Vkorg;
+
+  @UI.lineItem: [{ qualifier: 'SalesItems', position: 20, label: 'Distr. Channel' , importance: #HIGH}]
+  Vtweg;
+
+  @UI.lineItem: [{ qualifier: 'SalesItems', position: 30, label: 'Division' , importance: #HIGH}]
+  Spart;
+  
+  @UI.lineItem: [{ qualifier: 'SalesItems', position: 40, label: 'Sales Office' , importance: #HIGH}]
+  Vkbur;
+
+  @UI.lineItem: [{ qualifier: 'SalesItems', position: 50, label: 'Customer Group' , importance: #HIGH}]
+  Kdgrp;
+  
+  @UI.lineItem: [{ qualifier: 'SalesItems', position: 36, label: 'Incoterms' , importance: #HIGH}]
+  Inco1;
+}
+**/
+
+annotate view ZZC_CRP_SA with
+{
+   @UI.hidden: true
+  SaVkorg;
+  
+  @UI.lineItem: [{ qualifier: 'OrdersGroup', position: 10, importance: #HIGH }]
+  @EndUserText.label: 'Sales Org.'
+  SaVkorgText;
+
+  @UI.hidden: true
+  SaVtweg;
+  
+  @UI.lineItem: [{ qualifier: 'OrdersGroup', position: 20, importance: #HIGH }]
+  @EndUserText.label: 'Distr. Channel'
+  SaVtwegText;
+
+  @UI.hidden: true
+  SaSpart;
+  
+  @UI.lineItem: [{ qualifier: 'OrdersGroup', position: 30, importance: #HIGH }]
+  @EndUserText.label: 'Division'
+  SaSpartText;
+
+  @UI.hidden: true
+  SaBzirk;
+  
+  @UI.lineItem: [{ qualifier: 'OrdersGroup', position: 40, importance: #MEDIUM }]
+  @EndUserText.label: 'Sales District'
+  @UI.hidden: true
+  SaBzirkText;
+
+  @UI.hidden: true
+  SaKdgrp;
+  
+  @UI.lineItem: [{ qualifier: 'OrdersGroup', position: 50, importance: #MEDIUM }]
+  @EndUserText.label: 'Customer Group'
+  SaKdgrpText;
+
+  @UI.hidden: true
+  SaVkbur;
+  
+  @UI.lineItem: [{ qualifier: 'OrdersGroup', position: 60, importance: #HIGH }]
+  @EndUserText.label: 'Sales Office'
+  SaVkburText;
+
+  @UI.lineItem: [{ qualifier: 'OrdersGroup', position: 70, importance: #MEDIUM }]
+  @EndUserText.label: 'Order Probability'
+  @UI.hidden: true
+  SaAwahr;
+
+  @UI.hidden: true
+  SaWaers;
+  
+  @UI.lineItem: [{ qualifier: 'OrdersGroup', position: 80, importance: #HIGH }]
+  @EndUserText.label: 'Currency'
+  SaWaersText;
+
+  @UI.lineItem: [{ qualifier: 'OrdersGroup', position: 90, importance: #MEDIUM }]
+  @EndUserText.label: 'Pricing Procedure'
+  SaKalks;
+
+  @UI.lineItem: [{ qualifier: 'OrdersGroup', position: 100, importance: #MEDIUM }]
+  @EndUserText.label: 'Account Assignment Group'
+  @UI.hidden: true
+  SaKtgrd;
+
+  // ========== SALES AREA - CỘT 2: SHIPPING ==========
+  @UI.hidden: true
+  SaLprio;
+  
+  //@UI.lineItem: [{ qualifier: 'ShippingGroup', position: 10, importance: #HIGH }]
+  //@EndUserText.label: 'Delivery Priority'
+  //SaLprioText;
+
+  @UI.hidden: true
+  SaVwerk;
+  
+  @UI.lineItem: [{ qualifier: 'ShippingGroup', position: 20, importance: #HIGH }]
+  @EndUserText.label: 'Delivering Plant'
+  SaVwerkText;
+
+  @UI.hidden: true
+  SaVsbed;
+  
+  @UI.lineItem: [{ qualifier: 'ShippingGroup', position: 30, importance: #HIGH }]
+  @EndUserText.label: 'Shipping Conditions'
+  SaVsbedText;
+
+  @UI.lineItem: [{ qualifier: 'ShippingGroup', position: 40, importance: #MEDIUM }]
+  @EndUserText.label: 'Partial Delivery'
+  SaKztlf;
+
+  // ========== SALES AREA - CỘT 3: BILLING ==========
+  @UI.hidden: true
+  SaInco1;
+  
+  @UI.lineItem: [{ qualifier: 'BillingGroup', position: 10, importance: #HIGH }]
+  @EndUserText.label: 'Incoterms'
+  SaInco1Text;
+
+  @UI.lineItem: [{ qualifier: 'BillingGroup', position: 20, importance: #HIGH }]
+  @EndUserText.label: 'Incoterms Location'
+  SaInco2L;
+
+}
