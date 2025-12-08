@@ -20,7 +20,7 @@ FUNCTION zfm_crp_appr_rule.
         lv_vtweg TYPE vtweg,
         lv_spart TYPE spart.
 
-  REFRESH actor_tab.
+  CLEAR actor_tab.
 
 *--- 1. AC_CONTAINER
   swc_get_element ac_container 'I_VKORG' lv_vkorg.

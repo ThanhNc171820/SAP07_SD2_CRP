@@ -2,44 +2,23 @@
 @EndUserText.label: 'Consumption View: Finance'
 @Metadata.allowExtensions: true
 
-define view entity ZZC_CRP_FI as projection on ZZI_CRP_FI
+define view entity ZZC_CRP_FI
+  provider contract transactional_query
+  as projection on ZZI_CRP_FI
 {
-    key ReqId,
-    key Bukrs,
-    BukrsText,
-    Status,
-    Kunnr,
-    Akont,
-    CreatedBy,
-    CreatedAt,
-    ChangedBy,
-    ChangedAt,
-    
-    
-    Partner,
-    LimitRule,
-    Segment,
-    CheckRule,
-    ValidTo,
-    RatingChgDate,
-    RiskClass,
-    RiskClassWithText,
-    ScoringRule,
-    Score,
-    CreditGroup,
-    ChangedOn,
-    LimitNotDefined,
-    LimitDefined,
-    XLimitZero,
-    LimitCredit,
-    LimitCurrency,
-    LimValDateReq,
-    Xcritical,
-    Xblocked,
-    BlockReason,
-    ResubmissionOn,
+  key ReqId,
+  key Bukrs,
+      BukrsText,
+      Akont,
+      Segment,
+      LimitRule,
+      Score,
+      RiskClassWithText,
+      LimitCurrency,
+      LimitCredit,
+      CreatedAt,
+      LimValDateReq,
 
-    /* Associations */
-    _CompanyCode,
-    _Header
+      /* Associations */
+      _Header
 }

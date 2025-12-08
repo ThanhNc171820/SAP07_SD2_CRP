@@ -122,6 +122,336 @@
      <MSGNR>018</MSGNR>
      <TEXT>G/L Account Number &amp;1 does not exist in company code &amp;2!</TEXT>
     </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>019</MSGNR>
+     <TEXT>Tax Classification &amp;1 does not exist in &amp;2!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>020</MSGNR>
+     <TEXT>No check rule defined for business partner &amp;1</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>021</MSGNR>
+     <TEXT>&amp;1 is editing request &amp;2!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>022</MSGNR>
+     <TEXT>Lock object ZCUST_BP_REQ_HDR failed to lock!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>023</MSGNR>
+     <TEXT>Submit request &amp;1 sucessfully!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>024</MSGNR>
+     <TEXT>Data was saved but not submit: &amp;1!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>025</MSGNR>
+     <TEXT>Resubmit request &amp;1 sucessfully!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>026</MSGNR>
+     <TEXT>Data was saved but not resubmit: &amp;1!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>027</MSGNR>
+     <TEXT>No data is found!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>028</MSGNR>
+     <TEXT>Sales Org &amp;1 does not exist in Vista!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>029</MSGNR>
+     <TEXT>Distribution Channel &amp;1 does not exist in Sales org &amp;2!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>030</MSGNR>
+     <TEXT>Division &amp;1 does not exist in Sales org &amp;2!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>031</MSGNR>
+     <TEXT>User cancelled!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>032</MSGNR>
+     <TEXT>User cancelled Overview selection.</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>033</MSGNR>
+     <TEXT>Invalid selection.</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>034</MSGNR>
+     <TEXT>No historical data found for &amp;1</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>035</MSGNR>
+     <TEXT>Invalid search period!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>036</MSGNR>
+     <TEXT>User not found in system!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>037</MSGNR>
+     <TEXT>Not found data!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>038</MSGNR>
+     <TEXT>No change log entries found.</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>039</MSGNR>
+     <TEXT>No log entries in selected date range.</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>040</MSGNR>
+     <TEXT>Showing logs from &amp;1 to &amp;2.</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>041</MSGNR>
+     <TEXT>Invalid row selected!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>042</MSGNR>
+     <TEXT>Only REWORK items can be opened.</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>043</MSGNR>
+     <TEXT>DEBUG CURRENT REQ = &amp;1.</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>044</MSGNR>
+     <TEXT>Logo not found in SE78 (Z_LOGO_SD_SAP07).</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>045</MSGNR>
+     <TEXT>Please select a row first!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>046</MSGNR>
+     <TEXT>No change log entries found for reqid.</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>047</MSGNR>
+     <TEXT>No errors for &amp;1.</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>048</MSGNR>
+     <TEXT>Excel template created successfully: &amp;1</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>049</MSGNR>
+     <TEXT>No file selected.</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>050</MSGNR>
+     <TEXT>Please validate first before SUBMIT!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>051</MSGNR>
+     <TEXT>No Sales Organization found for this Company Code!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>052</MSGNR>
+     <TEXT>Report loaded successfully.</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>053</MSGNR>
+     <TEXT>Sales District &amp;1 does not exist!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>054</MSGNR>
+     <TEXT>Customer Group &amp;1 does not exist!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>055</MSGNR>
+     <TEXT>Sales Office &amp;1 does not exist!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>056</MSGNR>
+     <TEXT>Currency Key &amp;1 does not exist!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>057</MSGNR>
+     <TEXT>Customer Classification for Pricing Procedure &amp;1 does not exist!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>058</MSGNR>
+     <TEXT>Delivery Priority &amp;1 does not exist!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>059</MSGNR>
+     <TEXT>Delivering plant &amp;1 does not exist!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>060</MSGNR>
+     <TEXT>Shipping condition &amp;1 does not exist!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>061</MSGNR>
+     <TEXT>Partial delivery at item level &amp;1 does not exist!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>062</MSGNR>
+     <TEXT>Incoterms &amp;1 does not exist!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>063</MSGNR>
+     <TEXT>Code for term of payment: &amp;1 does not exist!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>064</MSGNR>
+     <TEXT>Account Assignment Group for Customer: &amp;1 does not exist!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>065</MSGNR>
+     <TEXT>Block Reason &amp;1 does not exist!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>066</MSGNR>
+     <TEXT>You only can revise request with status rework!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>067</MSGNR>
+     <TEXT>No BP number to check credit!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>068</MSGNR>
+     <TEXT>Date in field vaild to can not be in the past!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>069</MSGNR>
+     <TEXT>Date in field resubmit on can not be in the past!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>070</MSGNR>
+     <TEXT>Request ID empty. Cannot print.</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>071</MSGNR>
+     <TEXT>BP Number is empty. Cannot print form.</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>072</MSGNR>
+     <TEXT>SmartForm not found or inactive.</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>073</MSGNR>
+     <TEXT>SmartForm execution failed.</TEXT>
+    </T100>
    </T100>
   </asx:values>
  </asx:abap>

@@ -3,9 +3,8 @@
 {
 "FROM":
 [
+"DD07T",
 "T001W",
-"T151T",
-"T171T",
 "TCURT",
 "TINCT",
 "TPRIT",
@@ -14,6 +13,7 @@
 "TVKOT",
 "TVSBT",
 "TVTWT",
+"TVZBT",
 "ZCUST_BP_STG_SA"
 ],
 "ASSOCIATED":

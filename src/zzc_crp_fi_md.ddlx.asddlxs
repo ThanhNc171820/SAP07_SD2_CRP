@@ -5,29 +5,37 @@ annotate view ZZC_CRP_FI with
   @UI.hidden: true
   ReqId;
 
-  // --- Định nghĩa các cột cho bảng 'FinanceItems' ---
+  @UI.hidden: true
+  Bukrs;
+
+  // ---  FinanceItems ---
   @UI.lineItem: [{ qualifier: 'FinanceItems', position: 10, label: 'Company' , importance: #HIGH}]
   BukrsText;
-  
+
   @UI.lineItem: [{ qualifier: 'FinanceItems', position: 20, label: 'Recon. Account', importance: #HIGH }]
   Akont;
-  
+
+
+  // ---  CreditItems ---
   @UI.lineItem: [{ qualifier: 'CreditItems', position: 30, label: 'Segment' , importance: #HIGH}]
   Segment;
-  
+
   @UI.lineItem: [{ qualifier: 'CreditItems', position: 40, label: 'Limit Rule' , importance: #HIGH}]
   LimitRule;
-  
+
   @UI.lineItem: [{ qualifier: 'CreditItems', position: 50, label: 'Score' , importance: #HIGH}]
   Score;
-  
+
   @UI.lineItem: [{ qualifier: 'CreditItems', position: 60, label: 'Risk class' , importance: #HIGH}]
   RiskClassWithText;
-  
-  @UI.lineItem: [{ qualifier: 'CreditItems', position: 70, label: 'Limit' , importance: #HIGH}]
+
+  @UI.lineItem: [{ qualifier: 'CreditItems', position: 70, label: 'Credit Limit', importance: #HIGH }]
   LimitCredit;
-  
-  @UI.lineItem: [{ qualifier: 'CreditItems', position: 80, label: 'Valid to' , importance: #HIGH}]
+
+  @UI.lineItem: [{ qualifier: 'CreditItems', position: 80, label: 'Valid from' , importance: #HIGH}]
+  CreatedAt;
+
+  @UI.lineItem: [{ qualifier: 'CreditItems', position: 90, label: 'Valid to' , importance: #HIGH}]
   LimValDateReq;
-  
+
 }

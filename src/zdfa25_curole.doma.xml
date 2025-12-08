@@ -8,6 +8,7 @@
     <DATATYPE>CHAR</DATATYPE>
     <LENG>000012</LENG>
     <OUTPUTLEN>000012</OUTPUTLEN>
+    <LOWERCASE>X</LOWERCASE>
     <DDTEXT>Customer Role</DDTEXT>
    </DD01V>
   </asx:values>

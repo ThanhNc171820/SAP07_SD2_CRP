@@ -63,47 +63,21 @@ CLASS ZCL_FA25SAP07_ALV_HANDLER IMPLEMENTATION.
 
 METHOD handle_toolbar.
 
-  DATA lt_toolbar TYPE ty_t_toolbar.
+  DATA ls_toolbar TYPE stb_button.
 
-  lt_toolbar = e_object->mt_toolbar.
+  "== Add separator
+  CLEAR ls_toolbar.
+  ls_toolbar-butn_type = 3. " separator
+  APPEND ls_toolbar TO e_object->mt_toolbar.
 
-  "=== SEPARATOR ===
-  DATA ls_sep TYPE stb_button.
-  CLEAR ls_sep.
-  ls_sep-butn_type = 3. "separator
-  APPEND ls_sep TO lt_toolbar.
-
-  "=== VIEW MODE ===
-  me->add_toolbar_button(
-    EXPORTING
-      iv_function  = 'VIEWMODE'
-      iv_icon      = icon_display
-      iv_text      = 'View Mode'
-      iv_quickinfo = 'Switch Admin/User'
-    CHANGING
-      ct_toolbar   = lt_toolbar ).
-
-  "=== FILTER ===
-  me->add_toolbar_button(
-    EXPORTING
-      iv_function  = 'ZFILTER'
-      iv_icon      = icon_filter
-      iv_text      = 'Filter'
-      iv_quickinfo = 'Apply Filters'
-    CHANGING
-      ct_toolbar   = lt_toolbar ).
-
-  "=== CLEAR FILTER ===
-  me->add_toolbar_button(
-    EXPORTING
-      iv_function  = 'ZCLR_FILT'
-      iv_icon      = icon_delete
-      iv_text      = 'Clear'
-      iv_quickinfo = 'Clear Filters'
-    CHANGING
-      ct_toolbar   = lt_toolbar ).
-
-  e_object->mt_toolbar = lt_toolbar.
+  "== Add Check Row button
+  CLEAR ls_toolbar.
+  ls_toolbar-function  = 'CHK_ROW'.
+  ls_toolbar-icon      = 'ICON_VIEW'.
+  ls_toolbar-quickinfo = 'Check selected row'.
+  ls_toolbar-text      = 'Check Row'.
+  ls_toolbar-disabled  = ' '.
+  APPEND ls_toolbar TO e_object->mt_toolbar.
 
 ENDMETHOD.
 

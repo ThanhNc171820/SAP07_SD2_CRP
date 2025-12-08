@@ -9,7 +9,7 @@
     value: 'SubmittedOn'
   }
 }
- 
+
 annotate view ZZC_CRP_HEADER with
 {
   @UI.facet: [
@@ -20,7 +20,7 @@ annotate view ZZC_CRP_HEADER with
       isSummary: true,
       position: 10
     },
-    // Cột 1: Request Details
+    //Header
     {
       label: 'Request Details',
       id: 'RequestDetailsCol1',
@@ -29,7 +29,6 @@ annotate view ZZC_CRP_HEADER with
       targetQualifier: 'Col1Group',
       position: 20
     },
-    // Cột 2: Processing Status
     {
       label: 'Processing Status',
       id: 'RequestDetailsCol2',
@@ -38,7 +37,6 @@ annotate view ZZC_CRP_HEADER with
       targetQualifier: 'Col2Group',
       position: 30
     },
-    // Cột 3: Customer Information
     {
       label: 'Customer Information',
       id: 'RequestDetailsCol3',
@@ -47,121 +45,117 @@ annotate view ZZC_CRP_HEADER with
       targetQualifier: 'Col3Group',
       position: 40
     },
-    
-     
-    // Tab General - Address
+
+
+    //Item
     {
       id: 'GeneralData',
       label: 'Address',
       type: #LINEITEM_REFERENCE,
-      targetElement: '_General', 
+      targetElement: '_General',
       targetQualifier: 'GeneralItems',
       position: 10
     },
-    
-   
-    // Tab SA - Order
+
+
      {
       label: 'Orders',
       id: 'Orders',
       type: #LINEITEM_REFERENCE,
-      targetElement: '_SalesArea', 
+      targetElement: '_SalesArea',
       targetQualifier: 'OrdersGroup',
       position: 20
     },
-    // Tab SA - Order
+
     {
       label: 'Shipping',
       id: 'Shipping',
       type: #LINEITEM_REFERENCE,
-      targetElement: '_SalesArea', 
+      targetElement: '_SalesArea',
       targetQualifier: 'ShippingGroup',
       position: 30
     },
-    // Tab SA - Order
+
     {
       label: 'Billing',
       id: 'Billing',
       type: #LINEITEM_REFERENCE,
-      targetElement: '_SalesArea', 
+      targetElement: '_SalesArea',
       targetQualifier: 'BillingGroup',
       position: 40
     },
-    
-    // Tab  Finance
+
     {
       id: 'FinanceData',
       label: 'Finance',
       type: #LINEITEM_REFERENCE,
-      targetElement: '_Finance', 
-      targetQualifier: 'FinanceItems', 
+      targetElement: '_Finance',
+      targetQualifier: 'FinanceItems',
       position: 70
     },
-    // Tab FI - Credit profile
+
     {
       id: 'CreditData',
       label: 'Credit Segment',
       type: #LINEITEM_REFERENCE,
-      targetElement: '_Finance', 
+      targetElement: '_Finance',
       targetQualifier: 'CreditItems',
-      position: 80 
+      position: 80
     }
   ]
-  
-  // --- Cột 1
+
+  //Col 1
   @UI.fieldGroup: [{ qualifier: 'Col1Group', position: 10, importance: #HIGH }]
   @EndUserText.label: 'Request ID'
   ReqId;
-  
+
   @UI.fieldGroup: [{ qualifier: 'Col1Group', position: 20, importance: #MEDIUM }]
   @EndUserText.label: 'Requester'
   Requester;
-  
+
   @UI.fieldGroup: [{ qualifier: 'Col1Group', position: 30, importance: #MEDIUM }]
   @EndUserText.label: 'Request Type'
   ReqType;
-  
-  
-  // --- Cột 2
+
+
+  //Col 2
   @UI.fieldGroup: [{ qualifier: 'Col2Group', position: 10, importance: #MEDIUM }]
   @EndUserText.label: 'Submitted On'
   SubmittedOn;
-  
+
   @UI.fieldGroup: [{ qualifier: 'Col2Group', position: 20, importance: #MEDIUM }]
   @EndUserText.label: 'Status'
   Status;
-  
+
   @UI.fieldGroup: [{ qualifier: 'Col2Group', position: 30, importance: #MEDIUM }]
   @EndUserText.label: 'Last Action'
   LastAction;
-  
-  
-  // --- Cột 3
+
+
+  //Col 3
   @UI.fieldGroup: [{ qualifier: 'Col3Group', position: 10, importance: #MEDIUM }]
   @EndUserText.label: 'Type'
   BpTypeText;
-  
+
   @UI.fieldGroup: [{ qualifier: 'Col3Group', position: 20, importance: #MEDIUM }]
   @EndUserText.label: 'Name'
-  Name1;
-  
+  FullName;
+
   @UI.fieldGroup: [{ qualifier: 'Col3Group', position: 30, importance: #MEDIUM }]
   @EndUserText.label: 'Email'
   Email;
-  
+
   @UI.fieldGroup: [{ qualifier: 'Col3Group', position: 40, importance: #MEDIUM }]
   @EndUserText.label: 'Tel Number'
   TelNumber;
-  
+
   @UI.fieldGroup: [{ qualifier: 'Col3Group', position: 50, importance: #MEDIUM }]
   @EndUserText.label: 'Search term 1'
   Sort1;
-  
+
   @UI.fieldGroup: [{ qualifier: 'Col3Group', position: 60, importance: #MEDIUM }]
   @EndUserText.label: 'Search term 2'
   Sort2;
-  
-  
-   
-  
+
+
 }

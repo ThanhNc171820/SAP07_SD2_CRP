@@ -11,7 +11,7 @@ FORM CREATE_BP_FORM .
   PERFORM POPUP_SELECT_BP_TYPE CHANGING LV_TYPE LV_cancel.
 
   IF LV_CANCEL = ABAP_TRUE.
-    MESSAGE 'User cancelled' TYPE 'I'.
+    MESSAGE S031(ZCRP_MSG) DISPLAY LIKE 'E'.
     EXIT.
   ENDIF.
 
@@ -20,21 +20,21 @@ FORM CREATE_BP_FORM .
       PERFORM CLEAR_SCREEN_DATA.
       GD_SCREEN_MODE = GC_MODE_CREATE.
       GS_GEN-BP_TYPE = '1'.
-      GS_GEN-CUSTOMER_ROLE = 'Person'.
+      GS_GEN-CUSTOMER_ROLE = TEXT-011.
       CALL SCREEN 300.
 *      MESSAGE 'Create Person' TYPE 'I'.
     WHEN 'O'.
       PERFORM CLEAR_SCREEN_DATA.
       GD_SCREEN_MODE = GC_MODE_CREATE.
       GS_GEN-BP_TYPE = '2'.
-      GS_GEN-CUSTOMER_ROLE = 'Organization'.
+      GS_GEN-CUSTOMER_ROLE = TEXT-012.
       CALL SCREEN 300.
 
     WHEN 'G'.
       PERFORM CLEAR_SCREEN_DATA.
       GD_SCREEN_MODE = GC_MODE_CREATE.
       GS_GEN-BP_TYPE = '3'.
-      GS_GEN-CUSTOMER_ROLE = 'Group'.
+      GS_GEN-CUSTOMER_ROLE = TEXT-013.
       CALL SCREEN 300.
   ENDCASE.
 ENDFORM.
@@ -63,9 +63,9 @@ FORM POPUP_SELECT_BP_TYPE  CHANGING EV_BP_TYPE TYPE CHAR1
         LV_ANS  TYPE C LENGTH 2,
         LV_IDX  TYPE I.
 
-  APPEND VALUE TY_OPT( CODE = 'P' TEXT = 'Person' )        TO LT_OPT.
-  APPEND VALUE TY_OPT( CODE = 'O' TEXT = 'Organization' )  TO LT_OPT.
-  APPEND VALUE TY_OPT( CODE = 'G' TEXT = 'Group' )         TO LT_OPT.
+  APPEND VALUE TY_OPT( CODE = 'P' TEXT = TEXT-011 )        TO LT_OPT.
+  APPEND VALUE TY_OPT( CODE = 'O' TEXT = TEXT-012 )  TO LT_OPT.
+  APPEND VALUE TY_OPT( CODE = 'G' TEXT = TEXT-013 )         TO LT_OPT.
 
   LOOP AT LT_OPT INTO LS_OPT.
     CLEAR LS_SPOP.
@@ -75,8 +75,8 @@ FORM POPUP_SELECT_BP_TYPE  CHANGING EV_BP_TYPE TYPE CHAR1
 
   CALL FUNCTION 'POPUP_TO_DECIDE_LIST'
     EXPORTING
-      TEXTLINE1          = 'Business Partner Created As'
-      TITEL              = 'Create Business Partner'
+      TEXTLINE1          = TEXT-014
+      TITEL              = TEXT-015
       CURSORLINE         = 2
       MARK_FLAG          = SPACE
       MARK_MAX           = 1
@@ -107,11 +107,6 @@ ENDFORM.
 *--------------------------------------------------------------------*
 * Form POPUP_SELECT_UPLOAD_MODE
 *--------------------------------------------------------------------*
-* Hiển thị popup cho user chọn hành động upload:
-*   1 - Upload new file
-*   2 - Resubmit data (từ file export lỗi)
-*   3 - Your record (lấy dữ liệu đang dang dở)
-*--------------------------------------------------------------------*
 FORM POPUP_SELECT_UPLOAD_MODE
   CHANGING EV_MODE   TYPE CHAR1   " '1','2','3'
            EV_CANCEL TYPE ABAP_BOOL.
@@ -128,12 +123,9 @@ FORM POPUP_SELECT_UPLOAD_MODE
         LV_ANS  TYPE C LENGTH 2,
         LV_IDX  TYPE I.
 
-*--------------------------------------------------------------------*
-* 1️/ Tạo danh sách lựa chọn
-*--------------------------------------------------------------------*
-  APPEND VALUE TY_OPT( CODE = '1' TEXT = '📂 Upload new file' )     TO LT_OPT.
-  APPEND VALUE TY_OPT( CODE = '2' TEXT = '🔁 Resubmit data (from error file)' ) TO LT_OPT.
-  APPEND VALUE TY_OPT( CODE = '3' TEXT = '🧾 Your record (resume unfinished upload)' ) TO LT_OPT.
+  APPEND VALUE TY_OPT( CODE = '1' TEXT = TEXT-016 )     TO LT_OPT.
+  APPEND VALUE TY_OPT( CODE = '2' TEXT = TEXT-017 ) TO LT_OPT.
+  APPEND VALUE TY_OPT( CODE = '3' TEXT = TEXT-018 ) TO LT_OPT.
 
   LOOP AT LT_OPT INTO LS_OPT.
     CLEAR LS_SPOP.
@@ -141,13 +133,10 @@ FORM POPUP_SELECT_UPLOAD_MODE
     APPEND LS_SPOP TO LT_SPOP.
   ENDLOOP.
 
-*--------------------------------------------------------------------*
-* 2️/ Hiển thị popup lựa chọn
-*--------------------------------------------------------------------*
   CALL FUNCTION 'POPUP_TO_DECIDE_LIST'
     EXPORTING
-      TITEL              = 'Select Upload Mode'
-      TEXTLINE1          = 'Choose how you want to process your data upload:'
+      TITEL              = TEXT-020
+      TEXTLINE1          = TEXT-019
       CURSORLINE         = 1
       MARK_FLAG          = SPACE
       MARK_MAX           = 1
@@ -165,9 +154,65 @@ FORM POPUP_SELECT_UPLOAD_MODE
     RETURN.
   ENDIF.
 
-*--------------------------------------------------------------------*
-* 3️/ Xác định mode đã chọn
-*--------------------------------------------------------------------*
+  LV_IDX = LV_ANS.
+  READ TABLE LT_OPT INDEX LV_IDX INTO LS_OPT.
+  IF SY-SUBRC = 0.
+    EV_MODE   = LS_OPT-CODE.
+    EV_CANCEL = ABAP_FALSE.
+  ELSE.
+    EV_CANCEL = ABAP_TRUE.
+  ENDIF.
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form POPUP_SELECT_OVERVIEW_MODE
+*&---------------------------------------------------------------------*
+FORM POPUP_SELECT_OVERVIEW_MODE
+  CHANGING EV_MODE   TYPE CHAR1
+           EV_CANCEL TYPE ABAP_BOOL.
+
+  TYPES: BEGIN OF TY_OPT,
+           CODE TYPE CHAR1,
+           TEXT TYPE CHAR60,
+         END OF TY_OPT.
+
+  DATA: LT_OPT  TYPE STANDARD TABLE OF TY_OPT,
+        LS_OPT  TYPE TY_OPT,
+        LT_SPOP TYPE STANDARD TABLE OF SPOPLI,
+        LS_SPOP TYPE SPOPLI,
+        LV_ANS  TYPE C LENGTH 2,
+        LV_IDX  TYPE I.
+
+  APPEND VALUE TY_OPT( CODE = '1' TEXT = TEXT-021 ) TO LT_OPT.
+  APPEND VALUE TY_OPT( CODE = '2' TEXT = TEXT-022 ) TO LT_OPT.
+  APPEND VALUE TY_OPT( CODE = '3' TEXT = TEXT-023 ) TO LT_OPT.
+  LOOP AT LT_OPT INTO LS_OPT.
+    CLEAR LS_SPOP.
+    LS_SPOP-VAROPTION = LS_OPT-TEXT.
+    APPEND LS_SPOP TO LT_SPOP.
+  ENDLOOP.
+
+  CALL FUNCTION 'POPUP_TO_DECIDE_LIST'
+    EXPORTING
+      TITEL              = TEXT-025
+      TEXTLINE1          = TEXT-024
+      CURSORLINE         = 1
+      MARK_FLAG          = SPACE
+      MARK_MAX           = 1
+      DISPLAY_ONLY       = SPACE
+    IMPORTING
+      ANSWER             = LV_ANS
+    TABLES
+      T_SPOPLI           = LT_SPOP
+    EXCEPTIONS
+      NOT_ENOUGH_ANSWERS = 1
+      OTHERS             = 2.
+
+  IF SY-SUBRC <> 0 OR LV_ANS = 'A' OR LV_ANS IS INITIAL.
+    EV_CANCEL = ABAP_TRUE.
+    RETURN.
+  ENDIF.
+
   LV_IDX = LV_ANS.
   READ TABLE LT_OPT INDEX LV_IDX INTO LS_OPT.
   IF SY-SUBRC = 0.
@@ -188,7 +233,7 @@ FORM OVERVIEW_MAIN .
   PERFORM POPUP_SELECT_OVERVIEW_MODE CHANGING LV_MODE LV_CANCEL.
 
   IF LV_CANCEL = ABAP_TRUE.
-    MESSAGE 'User cancelled Overview selection.' TYPE 'I'.
+    MESSAGE S032(ZCRP_MSG) DISPLAY LIKE 'E'.
     EXIT.
   ENDIF.
 
@@ -198,80 +243,108 @@ FORM OVERVIEW_MAIN .
     WHEN '2'.
       CALL SCREEN 0401.
     WHEN '3'.
+      PERFORM load_all_log_0411.
       CALL SCREEN 0411.
     WHEN OTHERS.
-      MESSAGE 'Invalid selection.' TYPE 'E'.
+      MESSAGE S033(ZCRP_MSG) DISPLAY LIKE 'E'.
   ENDCASE.
 ENDFORM.
-*&---------------------------------------------------------------------*
-*& Form POPUP_SELECT_OVERVIEW_MODE
-*&---------------------------------------------------------------------*
-*& Hiển thị popup cho user chọn chức năng Overview:
-*&   1 - Report view
-*&   2 - Monitoring view
-*&---------------------------------------------------------------------*
-FORM POPUP_SELECT_OVERVIEW_MODE
-  CHANGING EV_MODE   TYPE CHAR1
-           EV_CANCEL TYPE ABAP_BOOL.
+*---------------------------------------------------------------------*
+* FORM DOWNLOAD_OPTION_FORM
+*---------------------------------------------------------------------*
+FORM download_option_form .
 
-  TYPES: BEGIN OF TY_OPT,
-           CODE TYPE CHAR1,
-           TEXT TYPE CHAR60,
-         END OF TY_OPT.
+  DATA: lv_mode   TYPE char1,
+        lv_cancel TYPE abap_bool.
 
-  DATA: LT_OPT  TYPE STANDARD TABLE OF TY_OPT,
-        LS_OPT  TYPE TY_OPT,
-        LT_SPOP TYPE STANDARD TABLE OF SPOPLI,
-        LS_SPOP TYPE SPOPLI,
-        LV_ANS  TYPE C LENGTH 2,
-        LV_IDX  TYPE I.
+  PERFORM popup_select_download_mode CHANGING lv_mode lv_cancel.
 
-*--------------------------------------------------------------------*
-* 1️⃣ Danh sách lựa chọn
-*--------------------------------------------------------------------*
-  APPEND VALUE TY_OPT( CODE = '1' TEXT = '📊 Report – View all uploaded requests & statuses' ) TO LT_OPT.
-  APPEND VALUE TY_OPT( CODE = '2' TEXT = '🛰️ Monitoring – Track workflow & approval progress' ) TO LT_OPT.
-  APPEND VALUE TY_OPT( CODE = '3' TEXT = '🧾 Change Log – View field-level modification history' ) TO LT_OPT.
-  LOOP AT LT_OPT INTO LS_OPT.
-    CLEAR LS_SPOP.
-    LS_SPOP-VAROPTION = LS_OPT-TEXT.
-    APPEND LS_SPOP TO LT_SPOP.
+  IF lv_cancel = abap_true.
+    MESSAGE s031(zcrp_msg) DISPLAY LIKE 'E'.
+    EXIT.
+  ENDIF.
+
+  CASE lv_mode.
+
+    WHEN '1'.
+      PERFORM download_template_form.
+
+    WHEN '2'.
+      PERFORM download_registration_form.
+
+    WHEN OTHERS.
+      MESSAGE s033(zcrp_msg) DISPLAY LIKE 'E'.
+  ENDCASE.
+
+ENDFORM.
+*---------------------------------------------------------------------*
+* FORM POPUP_SELECT_DOWNLOAD_MODE
+*---------------------------------------------------------------------*
+FORM popup_select_download_mode
+  CHANGING ev_mode   TYPE char1
+           ev_cancel TYPE abap_bool.
+
+  TYPES: BEGIN OF ty_opt,
+           code TYPE char1,
+           text TYPE char60,
+         END OF ty_opt.
+
+  DATA: lt_opt  TYPE STANDARD TABLE OF ty_opt,
+        ls_opt  TYPE ty_opt,
+        lt_spop TYPE STANDARD TABLE OF spopli,
+        ls_spop TYPE spopli,
+        lv_ans  TYPE c LENGTH 2,
+        lv_idx  TYPE i.
+
+  "--------------------------------------------------------------
+  " Build option list
+  "--------------------------------------------------------------
+  APPEND VALUE ty_opt( code = '1' text = TEXT-032 ) TO lt_opt.
+  APPEND VALUE ty_opt( code = '2' text = TEXT-033 ) TO lt_opt.
+
+  LOOP AT lt_opt INTO ls_opt.
+    CLEAR ls_spop.
+    ls_spop-varoption = ls_opt-text.
+    APPEND ls_spop TO lt_spop.
   ENDLOOP.
 
-*--------------------------------------------------------------------*
-* 2️⃣ Hiển thị popup chọn
-*--------------------------------------------------------------------*
+  "--------------------------------------------------------------
+  " Show popup
+  "--------------------------------------------------------------
   CALL FUNCTION 'POPUP_TO_DECIDE_LIST'
     EXPORTING
-      TITEL              = 'Select Overview Mode'
-      TEXTLINE1          = 'Choose the function you want to open:'
-      CURSORLINE         = 1
-      MARK_FLAG          = SPACE
-      MARK_MAX           = 1
-      DISPLAY_ONLY       = SPACE
+      titel        = TEXT-034        "Title
+      textline1    = TEXT-035        "Header message
+      cursorline   = 1
+      mark_flag    = space
+      mark_max     = 1
+      display_only = space
     IMPORTING
-      ANSWER             = LV_ANS
+      answer       = lv_ans
     TABLES
-      T_SPOPLI           = LT_SPOP
+      t_spopli     = lt_spop
     EXCEPTIONS
-      NOT_ENOUGH_ANSWERS = 1
+      not_enough_answers = 1
       OTHERS             = 2.
 
-  IF SY-SUBRC <> 0 OR LV_ANS = 'A' OR LV_ANS IS INITIAL.
-    EV_CANCEL = ABAP_TRUE.
+  "--------------------------------------------------------------
+  " User canceled or error
+  "--------------------------------------------------------------
+  IF sy-subrc <> 0 OR lv_ans = 'A' OR lv_ans IS INITIAL.
+    ev_cancel = abap_true.
     RETURN.
   ENDIF.
 
-*--------------------------------------------------------------------*
-* 3️⃣ Gán giá trị kết quả
-*--------------------------------------------------------------------*
-  LV_IDX = LV_ANS.
-  READ TABLE LT_OPT INDEX LV_IDX INTO LS_OPT.
-  IF SY-SUBRC = 0.
-    EV_MODE   = LS_OPT-CODE.
-    EV_CANCEL = ABAP_FALSE.
+  "--------------------------------------------------------------
+  " Convert popup answer → option code
+  "--------------------------------------------------------------
+  lv_idx = lv_ans.
+  READ TABLE lt_opt INDEX lv_idx INTO ls_opt.
+  IF sy-subrc = 0.
+    ev_mode   = ls_opt-code.
+    ev_cancel = abap_false.
   ELSE.
-    EV_CANCEL = ABAP_TRUE.
+    ev_cancel = abap_true.
   ENDIF.
 
 ENDFORM.
@@ -295,104 +368,16 @@ FORM BUILD_SCREEN_0200 .
   GO_CONT_HEADER = GO_SPLIT_MAIN->GET_CONTAINER( ROW = 1 COLUMN = 1 ).
   GO_CONT_BODY   = GO_SPLIT_MAIN->GET_CONTAINER( ROW = 2 COLUMN = 1 ).
 
-  GO_SPLIT_MAIN->SET_ROW_HEIGHT( ID = 1 HEIGHT = 30 ). " summary height
-  GO_SPLIT_MAIN->SET_ROW_HEIGHT( ID = 2 HEIGHT = 80 ).
+  GO_SPLIT_MAIN->SET_ROW_HEIGHT( ID = 1 HEIGHT = 40 ).
+  GO_SPLIT_MAIN->SET_ROW_HEIGHT( ID = 2 HEIGHT = 70 ).
 
   GO_CONT_ALV = GO_CONT_BODY.
-
-  "=== 3️⃣ Tạo header summary ===
-  PERFORM REFRESH_SUMMARY_HEADER.
-
-  "=== 4️⃣ Khởi tạo handler dùng chung ===
   IF GO_ALV_EVENT IS INITIAL.
     CREATE OBJECT GO_ALV_EVENT TYPE ZCL_FA25SAP07_ALV_HANDLER.
   ENDIF.
-
-  PERFORM SHOW_ALV_IN_BODY USING 'GEN'.
   GV_ACTIVE_VIEW = 'G'.
-
-ENDFORM.
-*&---------------------------------------------------------------------*
-*& Form REFRESH_SUMMARY_HEADER
-*&  - Render summary vào go_cont_header bằng CL_DD_DOCUMENT
-*&---------------------------------------------------------------------*
-FORM REFRESH_SUMMARY_HEADER .
-
-  DATA LO_DOC TYPE REF TO CL_DD_DOCUMENT.
-  IF GO_DOC_HDR_MAIN IS INITIAL.
-    CREATE OBJECT GO_DOC_HDR_MAIN.
-  ENDIF.
-  LO_DOC = GO_DOC_HDR_MAIN.
-
-  LO_DOC->INITIALIZE_DOCUMENT( ).
-
-  "=== Header chính ===
-  LO_DOC->ADD_PICTURE( PICTURE_ID = '@5C@' ). "icon info
-  LO_DOC->ADD_TEXT_AS_HEADING(
-    HEADING_LEVEL = 2
-    TEXT          = 'Customer Upload Summary – Status Overview' ).
-
-  LO_DOC->NEW_LINE( ).
-
-  "=== Đếm dòng READY / ERROR của từng nhóm ===
-  DATA(LV_R_GEN) = REDUCE I( INIT X = 0 FOR WA_GE IN GT_GEN WHERE ( STATUS = 'READY' ) NEXT X = X + 1 ).
-  DATA(LV_E_GEN) = REDUCE I( INIT X = 0 FOR WA_GE IN GT_GEN WHERE ( STATUS = 'ERROR' ) NEXT X = X + 1 ).
-  DATA(LV_R_FI)  = REDUCE I( INIT X = 0 FOR WA_FI IN GT_FI  WHERE ( STATUS = 'READY' ) NEXT X = X + 1 ).
-  DATA(LV_E_FI)  = REDUCE I( INIT X = 0 FOR WA_FI IN GT_FI  WHERE ( STATUS = 'ERROR' ) NEXT X = X + 1 ).
-  DATA(LV_R_SA)  = REDUCE I( INIT X = 0 FOR WA_SA IN GT_SA  WHERE ( STATUS = 'READY' ) NEXT X = X + 1 ).
-  DATA(LV_E_SA)  = REDUCE I( INIT X = 0 FOR WA_SA IN GT_SA  WHERE ( STATUS = 'ERROR' ) NEXT X = X + 1 ).
-  DATA(LV_R_CR)  = REDUCE I( INIT X = 0 FOR WA_CR IN GT_CR  WHERE ( STATUS = 'READY' ) NEXT X = X + 1 ).
-  DATA(LV_E_CR)  = REDUCE I( INIT X = 0 FOR WA_CR IN GT_CR  WHERE ( STATUS = 'ERROR' ) NEXT X = X + 1 ).
-
-  DATA(LV_READY) = LV_R_GEN + LV_R_FI + LV_R_SA.
-  DATA(LV_ERROR) = LV_E_GEN + LV_E_FI + LV_E_SA.
-
-  "=== Dòng thống kê tổng hợp đẹp hơn ===
-  DATA(LV_LINE1_MS) = |GEN [✅ { LV_R_GEN } / ❌ { LV_E_GEN }]   FI [✅ { LV_R_FI } / ❌ { LV_E_FI }]   SA [✅ { LV_R_SA } / ❌ { LV_E_SA }]   CR [✅ { LV_R_CR } / ❌ { LV_E_CR }]|.
-  DATA(LV_LINE2_MS) = |TOTAL – Ready: { LV_READY }   Error: { LV_ERROR }|.
-
-  DATA: LV_LINE1 TYPE SDYDO_TEXT_ELEMENT,
-        LV_LINE2 TYPE SDYDO_TEXT_ELEMENT.
-
-  LV_LINE1 = LV_LINE1_MS.
-  LV_LINE2 = LV_LINE2_MS.
-
-  LO_DOC->ADD_TEXT( TEXT = LV_LINE1
-                    SAP_STYLE = CL_DD_DOCUMENT=>STANDARD
-                    SAP_COLOR = CL_DD_DOCUMENT=>LIST_NEGATIVE_INT ). "xanh/đỏ
-
-  LO_DOC->NEW_LINE( ).
-
-  LO_DOC->ADD_TEXT( TEXT = LV_LINE2
-                    SAP_STYLE = CL_DD_DOCUMENT=>HEADING
-                    SAP_COLOR = CL_DD_DOCUMENT=>LIST_POSITIVE_INT ).
-
-  "=== Thông tin Active view (nếu có) ===
-  DATA(LV_ACTIVE_TXT) = SWITCH #( GV_ACTIVE_VIEW
-    WHEN 'G' THEN 'GEN – General Data'
-    WHEN 'F' THEN 'FI – Company Code Data'
-    WHEN 'S' THEN 'SA – Sales Area Data'
-    WHEN 'C' THEN 'CR – Credit Management Data'
-    ELSE 'None' ).
-
-  LO_DOC->NEW_LINE( ).
-  LO_DOC->ADD_TEXT(
-    TEXT      = |Active View: { LV_ACTIVE_TXT }|
-    SAP_STYLE = CL_DD_DOCUMENT=>STANDARD
-    SAP_COLOR = CL_DD_DOCUMENT=>LIST_GROUP ). " màu xanh dương nhạt
-
-  "=== Footer: Thời gian và user ===
-  DATA(LV_NOW) = |{ SY-DATUM DATE = ISO } { SY-UZEIT TIME = ISO }|.
-  LO_DOC->NEW_LINE( ).
-  LO_DOC->ADD_TEXT(
-    TEXT      = |Last update: { LV_NOW }  –  User: { SY-UNAME }|
-    SAP_STYLE = CL_DD_DOCUMENT=>STANDARD
-    SAP_COLOR = CL_DD_DOCUMENT=>LIST_GROUP ).
-
-  "=== Hiển thị ===
-  LO_DOC->DISPLAY_DOCUMENT(
-    REUSE_CONTROL = ABAP_TRUE
-    PARENT        = GO_CONT_HEADER ).
+  PERFORM SHOW_ALV_IN_BODY USING 'GEN'.
+  PERFORM REFRESH_SUMMARY_HEADER.
 
 ENDFORM.
 *&---------------------------------------------------------------------*
@@ -418,9 +403,9 @@ FORM build_fcat_from_ddic
       langu     = sy-langu
       all_types = 'X'
     TABLES
-      dfies_tab = lt_dfies
-    EXCEPTIONS
-      OTHERS    = 1.
+      dfies_tab = lt_dfies.
+*    EXCEPTIONS
+*      OTHERS    = 1.
 
   "Bỏ MANDT, CELLTAB nếu có
   DELETE lt_dfies WHERE fieldname = 'MANDT' OR fieldname = 'CELLTAB'.
@@ -494,130 +479,18 @@ FORM build_fcat_from_ddic
   ENDLOOP.
 
 ENDFORM.
-*&---------------------------------------------------------------------*
-*& Form REFRESH_ALL_ALV
-*&---------------------------------------------------------------------*
-FORM REFRESH_ALL_ALV .
-  DATA: LS_LAYOUT TYPE LVC_S_LAYO.
-  LS_LAYOUT-EDIT = ABAP_TRUE.
-  LS_LAYOUT-INFO_FNAME = 'ROWCOLOR'.
-  LS_LAYOUT-CTAB_FNAME = 'CELLTAB'.
-  LS_LAYOUT-ZEBRA      = ABAP_TRUE.
-  LS_LAYOUT-CWIDTH_OPT = ABAP_TRUE.
-
-  WRITE: / 'GEN:', LINES( GT_GEN ),
-         / 'FI :', LINES( GT_FI ),
-         / 'SA :', LINES( GT_SA ),
-         / 'CR :', LINES( GT_CR ).
-
-  "=== GEN ===
-  IF GO_ALV_GEN IS BOUND.
-    CLEAR GT_GEN_ALV.
-    LOOP AT GT_GEN ASSIGNING FIELD-SYMBOL(<GEN>).
-      APPEND INITIAL LINE TO GT_GEN_ALV ASSIGNING FIELD-SYMBOL(<GEN_ALV>).
-      MOVE-CORRESPONDING <GEN> TO <GEN_ALV>.
-    ENDLOOP.
-
-    GO_ALV_GEN->SET_TABLE_FOR_FIRST_DISPLAY(
-      EXPORTING
-        I_STRUCTURE_NAME = 'TY_GEN_ALV'
-        IS_LAYOUT       = LS_LAYOUT
-      CHANGING
-        IT_OUTTAB       = GT_GEN_ALV
-        IT_FIELDCATALOG = GT_FCAT_GEN ).
-  ENDIF.
-
-  "=== FI ===
-  IF GO_ALV_FI IS BOUND.
-    CLEAR GT_FI_ALV.
-    LOOP AT GT_FI ASSIGNING FIELD-SYMBOL(<FI>).
-      APPEND INITIAL LINE TO GT_FI_ALV ASSIGNING FIELD-SYMBOL(<FI_ALV>).
-      MOVE-CORRESPONDING <FI> TO <FI_ALV>.
-    ENDLOOP.
-
-    GO_ALV_FI->SET_TABLE_FOR_FIRST_DISPLAY(
-      EXPORTING
-        I_STRUCTURE_NAME = 'TY_FI_ALV'
-        IS_LAYOUT       = LS_LAYOUT
-      CHANGING
-        IT_OUTTAB       = GT_FI_ALV
-        IT_FIELDCATALOG = GT_FCAT_FI ).
-  ENDIF.
-
-  "=== SA ===
-  IF GO_ALV_SA IS BOUND.
-    CLEAR GT_SA_ALV.
-    LOOP AT GT_SA ASSIGNING FIELD-SYMBOL(<SA>).
-      APPEND INITIAL LINE TO GT_SA_ALV ASSIGNING FIELD-SYMBOL(<SA_ALV>).
-      MOVE-CORRESPONDING <SA> TO <SA_ALV>.
-    ENDLOOP.
-
-    GO_ALV_SA->SET_TABLE_FOR_FIRST_DISPLAY(
-      EXPORTING
-        I_STRUCTURE_NAME = 'TY_SA_ALV'
-        IS_LAYOUT       = LS_LAYOUT
-      CHANGING
-        IT_OUTTAB       = GT_SA_ALV
-        IT_FIELDCATALOG = GT_FCAT_SA ).
-  ENDIF.
-
-  "=== CR (Credit Management) === 🆕
-  IF GO_ALV_CR IS BOUND.
-    CLEAR GT_CR_ALV.
-    LOOP AT GT_CR ASSIGNING FIELD-SYMBOL(<CR>).
-      APPEND INITIAL LINE TO GT_CR_ALV ASSIGNING FIELD-SYMBOL(<CR_ALV>).
-      MOVE-CORRESPONDING <CR> TO <CR_ALV>.
-    ENDLOOP.
-
-    GO_ALV_CR->SET_TABLE_FOR_FIRST_DISPLAY(
-      EXPORTING
-        I_STRUCTURE_NAME = 'TY_CR_ALV'
-        IS_LAYOUT        = LS_LAYOUT
-      CHANGING
-        IT_OUTTAB        = GT_CR_ALV
-        IT_FIELDCATALOG  = GT_FCAT_CR ).
-  ENDIF.
-
-ENDFORM.
-*&---------------------------------------------------------------------*
-*& Form REFRESH_ALL_AFTER_FILL
-*&---------------------------------------------------------------------*
-*FORM REFRESH_ALL_AFTER_FILL .
-*  IF go_alv_gen IS BOUND.
-*    go_alv_gen->refresh_table_display(
-*      is_stable = VALUE lvc_s_stbl( row = abap_true col = abap_true ) ).
-*  ENDIF.
-*
-*  IF go_alv_fi IS BOUND.
-*    go_alv_fi->refresh_table_display(
-*      is_stable = VALUE lvc_s_stbl( row = abap_true col = abap_true ) ).
-*  ENDIF.
-*
-*  IF go_alv_sa IS BOUND.
-*    go_alv_sa->refresh_table_display(
-*      is_stable = VALUE lvc_s_stbl( row = abap_true col = abap_true ) ).
-*  ENDIF.
-*ENDFORM.
 *--------------------------------------------------------------------*
 * FORM GET_OR_CREATE_REQID
-*--------------------------------------------------------------------*
-* Sinh mã REQ_ID duy nhất dạng REQ000000001, tăng dần liên bảng
-* - Không phân biệt module (GEN/FI/SA)
-* - Gọi lại trong cùng session vẫn tiếp tục tăng (dùng STATICS)
 *--------------------------------------------------------------------*
 FORM GET_OR_CREATE_REQID
   USING    IV_PREFIX TYPE C
            IV_CONTEXT TYPE TABNAME
   CHANGING CV_REQID  TYPE ZEFA25_REQ_ID.
 
-  STATICS: GV_LAST_NUM TYPE I VALUE 0,
-           GV_IS_INIT  TYPE ABAP_BOOL VALUE ABAP_FALSE.
-
   DATA: LV_LAST_ID  TYPE ZEFA25_REQ_ID,
         LV_NUM_PART TYPE I,
         LV_NEW_TEXT TYPE CHAR9.
 
-  "=== 1️⃣ Chỉ SELECT MAX 1 lần đầu ===
   IF GV_IS_INIT = ABAP_FALSE.
     SELECT MAX( REQ_ID ) INTO LV_LAST_ID FROM ZCUST_BP_STG_GEN.
     SELECT MAX( REQ_ID ) FROM ZCUST_BP_STG_FI INTO @DATA(LV_FI_ID).
@@ -630,7 +503,6 @@ FORM GET_OR_CREATE_REQID
     IF LV_LAST_ID IS INITIAL.
       GV_LAST_NUM = 0.
     ELSE.
-      "Cắt bỏ prefix và convert phần số
       LV_NUM_PART = LV_LAST_ID+3(9).
       GV_LAST_NUM = LV_NUM_PART.
     ENDIF.
@@ -638,7 +510,6 @@ FORM GET_OR_CREATE_REQID
     GV_IS_INIT = ABAP_TRUE.
   ENDIF.
 
-  "=== 2️⃣ Tăng tiến +1 ===
   GV_LAST_NUM += 1.
 
   LV_NEW_TEXT = GV_LAST_NUM.
@@ -652,166 +523,176 @@ FORM GET_OR_CREATE_REQID
 
 ENDFORM.
 *&---------------------------------------------------------------------*
-*& Form read_sheet_data
+*& Form REFRESH_SUMMARY_HEADER
 *&---------------------------------------------------------------------*
-FORM READ_SHEET_DATA USING IT_DATA TYPE STANDARD TABLE
-                           IV_REQID TYPE ZEFA25_REQ_ID
-                           IV_TYPE  TYPE C.
+FORM REFRESH_SUMMARY_HEADER.
 
-  DATA: LV_LINE      TYPE I,
-        LV_FIELDNAME TYPE STRING,
-        LV_MSG       TYPE STRING.
+  TYPE-POOLS sdydo.
 
-  "=== 1️⃣ Danh sách field bắt buộc (giống template download) ===
-
-  FIELD-SYMBOLS: <FS_LINE>      TYPE ANY,
-                 <F_REQID>      TYPE ANY,
-                 <F_LINENO>     TYPE ANY,
-                 <F_STATUS>     TYPE ANY,
-                 <F_CREATED_BY> TYPE ANY,
-                 <F_CREATED_AT> TYPE ANY,
-                 <F_CHANGED_BY> TYPE ANY,
-                 <F_CHANGED_AT> TYPE ANY,
-                 <F_FIELD>      TYPE ANY.
-
-  LOOP AT IT_DATA ASSIGNING <FS_LINE>.
-    LV_LINE += 1.
-
-    "=== Gán các field hệ thống ===
-    ASSIGN COMPONENT 'REQ_ID'  OF STRUCTURE <FS_LINE> TO <F_REQID>.
-    ASSIGN COMPONENT 'STATUS'  OF STRUCTURE <FS_LINE> TO <F_STATUS>.
-    ASSIGN COMPONENT 'CREATED_BY'  OF STRUCTURE <FS_LINE> TO <F_CREATED_BY>.
-    ASSIGN COMPONENT 'CREATED_AT'  OF STRUCTURE <FS_LINE> TO <F_CREATED_AT>.
-    ASSIGN COMPONENT 'CHANGED_BY'  OF STRUCTURE <FS_LINE> TO <F_CHANGED_BY>.
-    ASSIGN COMPONENT 'CHANGED_AT'  OF STRUCTURE <FS_LINE> TO <F_CHANGED_AT>.
-
-    IF <F_REQID> IS ASSIGNED AND <F_REQID> IS INITIAL.
-      <F_REQID> = IV_REQID.
-    ENDIF.
-    IF <F_STATUS> IS ASSIGNED.    <F_STATUS> = 'NEW'.      ENDIF.
-
-    IF <F_CREATED_BY> IS ASSIGNED. <F_CREATED_BY> = SY-UNAME. ENDIF.
-    IF <F_CREATED_AT> IS ASSIGNED. <F_CREATED_AT> = SY-DATUM. ENDIF.
-    IF <F_CHANGED_BY> IS ASSIGNED. CLEAR <F_CHANGED_BY>. ENDIF.
-    IF <F_CHANGED_AT> IS ASSIGNED. CLEAR <F_CHANGED_AT>. ENDIF.
-
-    "=== 2️⃣ Kiểm tra các field bắt buộc ===
-    LOOP AT LT_REQUIRED INTO LV_FIELDNAME.
-      ASSIGN COMPONENT LV_FIELDNAME OF STRUCTURE <FS_LINE> TO <F_FIELD>.
-      IF <F_FIELD> IS ASSIGNED AND ( <F_FIELD> IS INITIAL OR <F_FIELD> = '' ).
-        IF <F_STATUS> IS ASSIGNED.
-          <F_STATUS> = 'ERROR'.
-        ENDIF.
-        LV_MSG = |Missing mandatory field "{ LV_FIELDNAME }" in line { LV_LINE }|.
-        WRITE: / LV_MSG.
-      ENDIF.
-    ENDLOOP.
-
-  ENDLOOP.
-
-ENDFORM.
-*&---------------------------------------------------------------------*
-*& Form log_download
-*&---------------------------------------------------------------------*
-FORM LOG_DOWNLOAD USING  IV_TYPE     TYPE CHAR10
-                         IV_FILENAME TYPE STRING
-                         IV_STATUS   TYPE CHAR10
-                         IV_MESSAGE  TYPE STRING.
-
-  ZCL_FA25SAP07_LOGGER=>LOG_ACTION(
-  IV_REQID    = |TMP_{ SY-DATUM }_ { SY-UNAME }|
-  IV_ACTION   = 'DOWN_TEMPLATE'
-  IV_STATUS   = IV_STATUS
-  IV_MSGTY    = COND #( WHEN IV_STATUS = 'SUCCESS' THEN 'S'
-                        WHEN IV_STATUS = 'FAILED'  THEN 'E' ELSE 'I' )
-  IV_MSG      = |{ IV_TYPE }: { IV_MESSAGE }|
-  IV_FILENAME = CONV ZEFA25_FILENAME( IV_FILENAME )
-  IV_COMMIT   = ABAP_TRUE ).
-ENDFORM.
-*&---------------------------------------------------------------------*
-*& Form log_record
-*&---------------------------------------------------------------------*
-FORM LOG_RECORD USING IV_STATUS TYPE CHAR10.
-
-  ZCL_FA25SAP07_LOGGER=>LOG_ACTION(
-    IV_REQID  = |REC{ SY-UNAME(9) }|
-    IV_ACTION = 'RECORD_HISTORY'
-    IV_STATUS = IV_STATUS
-    IV_MSGTY  = COND #( WHEN IV_STATUS = 'SUCCESS' THEN 'S'
-                        WHEN IV_STATUS = 'FAILED'  THEN 'E' ELSE 'I' )
-    IV_MSG    = |{ SY-UNAME } viewed request history|
-    IV_COMMIT = ABAP_TRUE ).
-ENDFORM.
-*&---------------------------------------------------------------------*
-*& Form log_upload
-*&---------------------------------------------------------------------*
-FORM LOG_UPLOAD USING IV_FILENAME TYPE STRING
-                      IV_REQID    TYPE ZEFA25_REQ_ID
-                      IV_STATUS   TYPE CHAR10     "SUCCESS/FAILED
-                      IV_MESSAGE  TYPE STRING.
-
-  ZCL_FA25SAP07_LOGGER=>LOG_ACTION(
-    IV_REQID    = IV_REQID
-    IV_ACTION   = 'UPLOAD_TEMPLATE'
-    IV_STATUS   = IV_STATUS
-    IV_MSGTY    = COND #( WHEN IV_STATUS = 'SUCCESS' THEN 'S'
-                         WHEN IV_STATUS = 'FAILED'  THEN 'E' ELSE 'I' )
-    IV_MSG      = CONV ZEFA25_MESS( IV_MESSAGE )
-    IV_FILENAME = CONV ZEFA25_FILENAME( IV_FILENAME )
-    IV_COMMIT  = ABAP_TRUE ).
-
-ENDFORM.
-*&---------------------------------------------------------------------*
-*& Form log_save
-*&---------------------------------------------------------------------*
-FORM LOG_SAVE USING  IV_REQID  TYPE ZEFA25_REQ_ID
-                     IV_STATUS TYPE CHAR10.
-
-  ZCL_FA25SAP07_LOGGER=>LOG_ACTION(
-    IV_REQID  = IV_REQID
-    IV_ACTION = 'SAVE_STAGING'
-    IV_STATUS = IV_STATUS
-    IV_MSGTY  = COND #( WHEN IV_STATUS = 'SUCCESS' THEN 'S'
-                        WHEN IV_STATUS = 'FAILED'  THEN 'E' ELSE 'I' )
-    IV_MSG    = COND ZEFA25_MESS( WHEN IV_STATUS = 'SUCCESS'
-                             THEN 'Saved staging successfully'
-                             ELSE 'Save staging failed' )
-    IV_COMMIT = ABAP_TRUE ).
-ENDFORM.
-*&---------------------------------------------------------------------*
-*& Form log_validate
-*&---------------------------------------------------------------------*
-FORM LOG_VALIDATE USING IV_UNAME   TYPE SYUNAME
-                        IV_ERRCNT  TYPE I
-                        IV_TOTAL   TYPE I.
-
-  DATA: LV_STATUS TYPE CHAR10,
-        LV_MSGTY  TYPE CHAR1,
-        LV_MSG    TYPE ZEFA25_MESS,
-        LV_REQID  TYPE ZEFA25_REQ_ID.
-
-  "--- Derive REQ_ID (theo logic có sẵn trong derive_reqid_for_log)
-  PERFORM DERIVE_REQID_FOR_LOG CHANGING LV_REQID.
-
-  "--- Determine log status
-  IF IV_ERRCNT > 0.
-    LV_STATUS = 'FAILED'.
-    LV_MSGTY  = 'E'.
-    LV_MSG    = |Validation failed: { IV_ERRCNT } error(s) out of { IV_TOTAL } lines.| .
-  ELSE.
-    LV_STATUS = 'SUCCESS'.
-    LV_MSGTY  = 'S'.
-    LV_MSG    = |Validation successful for { IV_TOTAL } line(s).|.
+  DATA lo_doc TYPE REF TO cl_dd_document.
+  IF go_doc_hdr_main IS INITIAL.
+    CREATE OBJECT go_doc_hdr_main.
   ENDIF.
+  lo_doc = go_doc_hdr_main.
 
-  "--- Call logger
-  ZCL_FA25SAP07_LOGGER=>LOG_ACTION(
-    IV_REQID  = LV_REQID
-    IV_ACTION = 'VALIDATE'
-    IV_STATUS = LV_STATUS
-    IV_MSGTY  = LV_MSGTY
-    IV_MSG    = LV_MSG
-    IV_COMMIT = ABAP_TRUE ).
+  lo_doc->initialize_document( ).
+
+  "=======================================================
+  " 1. LOGIC TÍNH TOÁN (GIỮ NGUYÊN)
+  "=======================================================
+  DATA(lv_r_gen) = REDUCE i( INIT x = 0 FOR wa_ge IN gt_gen WHERE ( status = 'READY' ) NEXT x = x + 1 ).
+  DATA(lv_e_gen) = REDUCE i( INIT x = 0 FOR wa_ge IN gt_gen WHERE ( status = 'ERROR' ) NEXT x = x + 1 ).
+  DATA(lv_r_fi)  = REDUCE i( INIT x = 0 FOR wa_fi IN gt_fi  WHERE ( status = 'READY' ) NEXT x = x + 1 ).
+  DATA(lv_e_fi)  = REDUCE i( INIT x = 0 FOR wa_fi IN gt_fi  WHERE ( status = 'ERROR' ) NEXT x = x + 1 ).
+  DATA(lv_r_sa)  = REDUCE i( INIT x = 0 FOR wa_sa IN gt_sa  WHERE ( status = 'READY' ) NEXT x = x + 1 ).
+  DATA(lv_e_sa)  = REDUCE i( INIT x = 0 FOR wa_sa IN gt_sa  WHERE ( status = 'ERROR' ) NEXT x = x + 1 ).
+  DATA(lv_r_cr)  = REDUCE i( INIT x = 0 FOR wa_cr IN gt_cr  WHERE ( status = 'READY' ) NEXT x = x + 1 ).
+  DATA(lv_e_cr)  = REDUCE i( INIT x = 0 FOR wa_cr IN gt_cr  WHERE ( status = 'ERROR' ) NEXT x = x + 1 ).
+
+  DATA: lv_ready_tot TYPE i,
+        lv_error_tot TYPE i.
+
+  lv_ready_tot = lv_r_gen + lv_r_fi + lv_r_sa + lv_r_cr.
+  lv_error_tot = lv_e_gen + lv_e_fi + lv_e_sa + lv_e_cr.
+
+  DATA(lv_active_txt) = SWITCH string( gv_active_view
+    WHEN 'G' THEN 'GEN'
+    WHEN 'F' THEN 'FI'
+    WHEN 'S' THEN 'SA'
+    WHEN 'C' THEN 'CR'
+    ELSE 'None' ).
+
+  DATA: lv_date_str TYPE string.
+  lv_date_str = |{ sy-datum DATE = User } { sy-uzeit TIME = User }|.
+
+  "=======================================================
+  " 2. HTML RENDERING (COMPACT VERSION)
+  "=======================================================
+  DATA: lt_table TYPE STANDARD TABLE OF w3html,
+        ls_row   TYPE w3html.
+
+  CLEAR lt_table.
+
+  " --- CONTAINER: Giảm width cứng, dùng max-width để gọn hơn ---
+  ls_row-line = '<div style="max-width:480px; width:100%; font-family:''Segoe UI'', Arial, sans-serif; ' &&
+                'border-radius:8px; box-shadow:0 4px 12px rgba(0,0,0,0.1); overflow:hidden; background:#fff; border:1px solid #e5e7eb;">'.
+  APPEND ls_row TO lt_table.
+
+  " --- HEADER: Padding nhỏ hơn (10px), Font nhỏ hơn ---
+  ls_row-line = '<div style="background:linear-gradient(135deg, #667eea 0%, #764ba2 100%); ' &&
+                'color:#ffffff; padding:10px 15px; display:flex; justify-content:space-between; align-items:center;">'.
+  APPEND ls_row TO lt_table.
+
+  " Title & Subtitle gom lại
+  ls_row-line = '<div><h3 style="margin:0; font-size:14px; font-weight:600;">Customer Upload Summary</h3>' &&
+                '<span style="font-size:10px; opacity:0.8;">Status Overview</span></div>'.
+  APPEND ls_row TO lt_table.
+
+  " Đưa Active View lên Header luôn để tiết kiệm chỗ
+  ls_row-line = '<div style="background:rgba(255,255,255,0.2); padding:2px 8px; border-radius:10px; font-size:10px;">' &&
+                'View: <b>' && lv_active_txt && '</b></div>'.
+  APPEND ls_row TO lt_table.
+
+  ls_row-line = '</div>'.
+  APPEND ls_row TO lt_table.
+
+  " --- BODY ---
+  ls_row-line = '<div style="padding:10px;">'. " Giảm padding body từ 20px -> 10px
+  APPEND ls_row TO lt_table.
+
+  ls_row-line = '<style> .stat-table td, .stat-table th { padding: 6px 4px !important; } </style>'. " CSS ép padding nhỏ
+  APPEND ls_row TO lt_table.
+
+  ls_row-line = '<table class="stat-table" style="width:100%; border-collapse:collapse; font-size:12px;" border="0">'.
+  APPEND ls_row TO lt_table.
+
+  " ROW 1: HEADER COLUMNS (Font 10px)
+  ls_row-line = '<tr style="border-bottom:1px solid #f0f0f0;">'.
+  APPEND ls_row TO lt_table.
+  ls_row-line = '<th style="text-align:left; color:#6b7280; font-size:10px; text-transform:uppercase;">Metric</th>'.
+  APPEND ls_row TO lt_table.
+  ls_row-line = '<th style="color:#4f46e5;">GEN</th> <th style="color:#7c3aed;">FI</th>' &&
+                '<th style="color:#db2777;">SA</th>  <th style="color:#dc2626;">CR</th>'.
+  APPEND ls_row TO lt_table.
+  ls_row-line = '</tr>'.
+  APPEND ls_row TO lt_table.
+
+  " --- STYLE CHO BADGE SỐ LIỆU (NHỎ GỌN) ---
+  " Thay vì nút to, dùng box nhỏ: padding: 3px 10px, font-size: 13px
+  DATA(lv_style_ready) = 'display:inline-block; background:#dcfce7; color:#166534; padding:3px 10px; border-radius:6px; font-weight:700; font-size:13px; min-width:25px;'.
+  DATA(lv_style_error) = 'display:inline-block; background:#fee2e2; color:#991b1b; padding:3px 10px; border-radius:6px; font-weight:700; font-size:13px; min-width:25px;'.
+
+  " ROW 2: READY
+  ls_row-line = '<tr>'.
+  APPEND ls_row TO lt_table.
+  ls_row-line = '<td style="font-weight:600; color:#059669;">✓ Ready</td>'.
+  APPEND ls_row TO lt_table.
+  ls_row-line = |<td style="text-align:center;"><span style="{ lv_style_ready }">{ lv_r_gen }</span></td>|.
+  APPEND ls_row TO lt_table.
+  ls_row-line = |<td style="text-align:center;"><span style="{ lv_style_ready }">{ lv_r_fi }</span></td>|.
+  APPEND ls_row TO lt_table.
+  ls_row-line = |<td style="text-align:center;"><span style="{ lv_style_ready }">{ lv_r_sa }</span></td>|.
+  APPEND ls_row TO lt_table.
+  ls_row-line = |<td style="text-align:center;"><span style="{ lv_style_ready }">{ lv_r_cr }</span></td>|.
+  APPEND ls_row TO lt_table.
+  ls_row-line = '</tr>'.
+  APPEND ls_row TO lt_table.
+
+  " ROW 3: ERROR
+  ls_row-line = '<tr>'.
+  APPEND ls_row TO lt_table.
+  ls_row-line = '<td style="font-weight:600; color:#dc2626;">✕ Error</td>'.
+  APPEND ls_row TO lt_table.
+  ls_row-line = |<td style="text-align:center;"><span style="{ lv_style_error }">{ lv_e_gen }</span></td>|.
+  APPEND ls_row TO lt_table.
+  ls_row-line = |<td style="text-align:center;"><span style="{ lv_style_error }">{ lv_e_fi }</span></td>|.
+  APPEND ls_row TO lt_table.
+  ls_row-line = |<td style="text-align:center;"><span style="{ lv_style_error }">{ lv_e_sa }</span></td>|.
+  APPEND ls_row TO lt_table.
+  ls_row-line = |<td style="text-align:center;"><span style="{ lv_style_error }">{ lv_e_cr }</span></td>|.
+  APPEND ls_row TO lt_table.
+  ls_row-line = '</tr>'.
+  APPEND ls_row TO lt_table.
+
+  ls_row-line = '</table>'.
+  APPEND ls_row TO lt_table.
+
+  " --- TOTAL ROW (SLIM VERSION) ---
+  " Thay vì Box riêng, làm 1 thanh bar nhỏ ngay dưới bảng
+  ls_row-line = '<div style="margin-top:10px; padding-top:8px; border-top:1px dashed #e5e7eb; ' &&
+                'display:flex; align-items:center; justify-content:space-between; font-size:12px;">'.
+  APPEND ls_row TO lt_table.
+
+  ls_row-line = '<span style="font-weight:700; color:#4b5563;">TOTAL STATS</span>'.
+  APPEND ls_row TO lt_table.
+
+  ls_row-line =
+    |<div><span style="color:#166534; margin-right:10px; font-weight:600;">Ready: { lv_ready_tot }</span> | &&
+    |<span style="color:#991b1b; font-weight:600;">Error: { lv_error_tot }</span></div>|.
+  APPEND ls_row TO lt_table.
+
+  ls_row-line = '</div>'. " End Total Row
+  APPEND ls_row TO lt_table.
+
+  ls_row-line = '</div>'. " End Body
+  APPEND ls_row TO lt_table.
+
+  " --- FOOTER (SIÊU GỌN) ---
+  ls_row-line = '<div style="background:#f9fafb; padding:6px 15px; border-top:1px solid #e5e7eb; ' &&
+                'font-size:10px; color:#9ca3af; display:flex; justify-content:space-between;">'.
+  APPEND ls_row TO lt_table.
+
+  ls_row-line = '<span>' && lv_date_str && '</span>'.
+  APPEND ls_row TO lt_table.
+  ls_row-line = '<span>' && sy-uname && '</span>'.
+  APPEND ls_row TO lt_table.
+
+  ls_row-line = '</div></div>'. " End Footer & Container
+  APPEND ls_row TO lt_table.
+
+  " Render
+  lo_doc->add_static_html( table_with_html = lt_table ).
+  lo_doc->display_document( reuse_control = abap_true parent = go_cont_header ).
 
 ENDFORM.
 *&---------------------------------------------------------------------*
@@ -865,403 +746,370 @@ FORM DERIVE_REQID_FOR_LOG CHANGING CV_REQID TYPE ZEFA25_REQ_ID.
   CLEAR CV_REQID.
   CV_REQID = |REQTMP{ SY-UZEIT+0(6) }|.
 ENDFORM.
-*&---------------------------------------------------------------------*
-*& Form popup_info
-*&---------------------------------------------------------------------*
-FORM POPUP_INFO USING IV_TITLE TYPE CHAR80
-                      IV_TEXT  TYPE STRING.
+*  --------------------------------------------------------------------*
+*   FORM READ_EXCEL_WITH_OFFSET
+*  --------------------------------------------------------------------*
+  FORM READ_EXCEL_WITH_OFFSET
+    USING
+      IO_WS     TYPE REF TO ZCL_EXCEL_WORKSHEET
+      IV_TAB    TYPE TABNAME
+      IV_MODE   TYPE CHAR10
+    CHANGING
+      CT_DATA   TYPE STANDARD TABLE.
 
-  DATA: LT_TEXT TYPE TABLE OF CHAR255,
-        LV_LINE TYPE CHAR255.
+    TYPES: BEGIN OF TY_COLMAP,
+             COL       TYPE I,
+             FIELDNAME TYPE STRING,
+           END OF TY_COLMAP.
 
-  "Tách chuỗi dài thành các dòng (dựa trên xuống dòng hoặc tự cắt mỗi 80 ký tự)
-  SPLIT IV_TEXT AT CL_ABAP_CHAR_UTILITIES=>NEWLINE INTO TABLE LT_TEXT.
-  IF LT_TEXT IS INITIAL.
-    WHILE STRLEN( IV_TEXT ) > 0.
-      LV_LINE = IV_TEXT(80).
-      APPEND LV_LINE TO LT_TEXT.
-      SHIFT IV_TEXT BY 80 PLACES LEFT.
-    ENDWHILE.
-  ENDIF.
+    DATA: LT_DFIES   TYPE STANDARD TABLE OF DFIES,
+          LT_COLMAP  TYPE STANDARD TABLE OF TY_COLMAP,
+          LS_COLMAP  TYPE TY_COLMAP,
+          LV_MAX_ROW TYPE I,
+          LV_MAX_COL TYPE I,
+          LV_ROW     TYPE I,
+          LV_VAL     TYPE STRING,
+          LV_HDR     TYPE STRING,
+          LV_LINE    TYPE I,
+          LV_RC      TYPE I,
+          LV_GUID    TYPE ZEXCEL_CELL_STYLE,
+          LV_FORMULA TYPE STRING.
 
-  CALL FUNCTION 'POPUP_WITH_TABLE_DISPLAY'
-    EXPORTING
-      ENDPOS_COL   = 120
-      ENDPOS_ROW   = 10
-      STARTPOS_COL = 10
-      STARTPOS_ROW = 5
-      TITLETEXT    = IV_TITLE
-    TABLES
-      VALUETAB     = LT_TEXT
-    EXCEPTIONS
-      OTHERS       = 1.
+    FIELD-SYMBOLS: <FS_LINE> TYPE ANY,
+                   <F_FIELD> TYPE ANY.
+    FIELD-SYMBOLS: <LS_LINE> TYPE ANY.
 
-ENDFORM.
-*--------------------------------------------------------------------*
-* FORM READ_EXCEL_WITH_OFFSET
-*--------------------------------------------------------------------*
-* Đọc file Excel theo header dòng 3 (theo tên cột, không theo vị trí)
-* Dùng cho Upload mới / Resubmit
-* 🆕 Đặc biệt:
-*   - GEN tạo REQ_ID mới
-*   - FI/SA dùng lại theo dòng GEN
-*   - CR map tuần tự theo GT_REQMAP (không theo dòng)
-*--------------------------------------------------------------------*
-FORM READ_EXCEL_WITH_OFFSET
-  USING
-    IO_WS     TYPE REF TO ZCL_EXCEL_WORKSHEET
-    IV_TAB    TYPE TABNAME
-    IV_MODE   TYPE CHAR10
-  CHANGING
-    CT_DATA   TYPE STANDARD TABLE.
+    CALL FUNCTION 'DDIF_FIELDINFO_GET'
+      EXPORTING
+        TABNAME   = IV_TAB
+        LANGU     = SY-LANGU
+        ALL_TYPES = 'X'
+      TABLES
+        DFIES_TAB = LT_DFIES.
 
-  TYPES: BEGIN OF TY_COLMAP,
-           COL       TYPE I,
-           FIELDNAME TYPE STRING,
-         END OF TY_COLMAP.
+    DELETE LT_DFIES WHERE FIELDNAME = 'MANDT'.
 
-  DATA: LT_DFIES   TYPE STANDARD TABLE OF DFIES,
-        LT_COLMAP  TYPE STANDARD TABLE OF TY_COLMAP,
-        LS_COLMAP  TYPE TY_COLMAP,
-        LV_MAX_ROW TYPE I,
-        LV_MAX_COL TYPE I,
-        LV_ROW     TYPE I,
-        LV_VAL     TYPE STRING,
-        LV_HDR     TYPE STRING,
-        LV_LINE    TYPE I,
-        LV_RC      TYPE I,
-        LV_GUID    TYPE ZEXCEL_CELL_STYLE,
-        LV_FORMULA TYPE STRING.
+    LV_MAX_COL = IO_WS->GET_HIGHEST_COLUMN( ).
 
-  FIELD-SYMBOLS: <FS_LINE> TYPE ANY,
-                 <F_FIELD> TYPE ANY.
+    DO LV_MAX_COL TIMES.
+      DATA(LV_COL) = SY-INDEX.
+      CLEAR: LV_HDR, LV_RC, LV_GUID, LV_FORMULA.
 
-*--------------------------------------------------------------------*
-* 1️⃣ Lấy metadata field list từ DDIC
-*--------------------------------------------------------------------*
-  CALL FUNCTION 'DDIF_FIELDINFO_GET'
-    EXPORTING
-      TABNAME   = IV_TAB
-      LANGU     = SY-LANGU
-      ALL_TYPES = 'X'
-    TABLES
-      DFIES_TAB = LT_DFIES.
+      IO_WS->GET_CELL(
+        EXPORTING IP_ROW = 3 IP_COLUMN = LV_COL
+        IMPORTING EP_VALUE = LV_HDR EP_RC = LV_RC EP_GUID = LV_GUID EP_FORMULA = LV_FORMULA ).
 
-  DELETE LT_DFIES WHERE FIELDNAME = 'MANDT'.
-
-*--------------------------------------------------------------------*
-* 2️⃣ Đọc header dòng 3 → xác định mapping cột ↔ field
-*--------------------------------------------------------------------*
-  LV_MAX_COL = IO_WS->GET_HIGHEST_COLUMN( ).
-
-  DO LV_MAX_COL TIMES.
-    DATA(LV_COL) = SY-INDEX.
-    CLEAR: LV_HDR, LV_RC, LV_GUID, LV_FORMULA.
-
-    IO_WS->GET_CELL(
-      EXPORTING IP_ROW = 3 IP_COLUMN = LV_COL
-      IMPORTING EP_VALUE = LV_HDR EP_RC = LV_RC EP_GUID = LV_GUID EP_FORMULA = LV_FORMULA ).
-
-    IF LV_HDR IS INITIAL.
-      CONTINUE.
-    ENDIF.
-
-    " Chuẩn hoá header đọc được
-    DATA(LV_HDR_NORM) = CONV STRING( LV_HDR ).
-    PERFORM NORM_HDR USING LV_HDR_NORM CHANGING LV_HDR_NORM.
-
-    WRITE: / 'HEADER RAW   = ', LV_HDR.
-    WRITE: / 'HEADER NORM  = ', LV_HDR_NORM.
-
-
-    DATA(LV_FOUND) = ''.
-    LOOP AT LT_DFIES INTO DATA(LS_DF).
-      DATA(L_TRY1) = CONV STRING( LS_DF-FIELDNAME ).
-      DATA(L_TRY2) = CONV STRING( LS_DF-SCRTEXT_L ).
-      DATA(L_TRY3) = CONV STRING( LS_DF-SCRTEXT_M ).
-      DATA(L_TRY4) = CONV STRING( LS_DF-SCRTEXT_S ).
-      DATA(L_TRY5) = CONV STRING( LS_DF-REPTEXT ).
-
-      PERFORM NORM_HDR USING L_TRY1 CHANGING L_TRY1.
-      PERFORM NORM_HDR USING L_TRY2 CHANGING L_TRY2.
-      PERFORM NORM_HDR USING L_TRY3 CHANGING L_TRY3.
-      PERFORM NORM_HDR USING L_TRY4 CHANGING L_TRY4.
-      PERFORM NORM_HDR USING L_TRY5 CHANGING L_TRY5.
-
-      IF LV_HDR_NORM = L_TRY1 OR LV_HDR_NORM = L_TRY2 OR LV_HDR_NORM = L_TRY3
-         OR LV_HDR_NORM = L_TRY4 OR LV_HDR_NORM = L_TRY5.
-        LS_COLMAP-COL       = LV_COL.
-        LS_COLMAP-FIELDNAME = LS_DF-FIELDNAME.
-        APPEND LS_COLMAP TO LT_COLMAP.
-        LV_FOUND = 'X'.
-        EXIT.
-      ENDIF.
-    ENDLOOP.
-
-    "== Nếu chưa match, thử alias
-    IF LV_FOUND IS INITIAL.
-      DATA(LV_ALIAS) = LV_HDR_NORM.
-
-      IF LV_ALIAS = 'BPCATEGORY'.
-        LS_COLMAP-FIELDNAME = 'BP_TYPE'.
-      ELSEIF LV_ALIAS = 'CUSTOMERROLE'.
-        LS_COLMAP-FIELDNAME = 'CUSTOMER_ROLE'.
-      ELSEIF LV_ALIAS = 'FIRSTNAME'.
-        LS_COLMAP-FIELDNAME = 'FIRST_NAME'.
-      ELSEIF LV_ALIAS = 'LASTNAME'.
-        LS_COLMAP-FIELDNAME = 'LAST_NAME'.
-      ELSEIF LV_ALIAS = 'SEARCHTERM1'.
-        LS_COLMAP-FIELDNAME = 'SORT1'.
-      ELSEIF LV_ALIAS = 'SEARCHTERM2'.
-        LS_COLMAP-FIELDNAME = 'SORT2'.
-      ELSEIF LV_ALIAS = 'HOUSENUMBER'.
-        LS_COLMAP-FIELDNAME = 'HOUSE_NUM'.
-      ELSEIF LV_ALIAS = 'CITY'.
-        LS_COLMAP-FIELDNAME = 'CITY1'.
-      ELSEIF LV_ALIAS = 'DISTRICT'.
-        LS_COLMAP-FIELDNAME = 'CITY2'.
-      ELSEIF LV_ALIAS = 'LANGUAGE' OR LV_ALIAS = 'LANGU'.
-        LS_COLMAP-FIELDNAME = 'LANGU'.
-      ELSEIF LV_ALIAS = 'TIMEZONE'.
-        LS_COLMAP-FIELDNAME = 'TIME_ZONE'.
-      ELSEIF LV_ALIAS = 'TAXJURISDICTION'.
-        LS_COLMAP-FIELDNAME = 'TAXJURCODE'.
-      ELSEIF LV_ALIAS = 'TELEPHONE' OR LV_ALIAS = 'TELNUMBER'.
-        LS_COLMAP-FIELDNAME = 'TEL_NUMBER'.
-      ELSEIF LV_ALIAS = 'MOBILEPHONE'.
-        LS_COLMAP-FIELDNAME = 'MOB_NUMBER'.
-      ELSEIF LV_ALIAS = 'FAX'.
-        LS_COLMAP-FIELDNAME = 'FAX_NUMBER'.
-      ELSEIF LV_ALIAS = 'EMAILADDRESS'.
-        LS_COLMAP-FIELDNAME = 'EMAIL'.
-      ELSEIF LV_ALIAS = 'VALIDFROM'.
-        LS_COLMAP-FIELDNAME = 'ADDR_VALID_FROM'.
-
-        "=== Sales Area Data alias ===
-      ELSEIF LV_ALIAS = 'SALESORGANIZATION' OR LV_ALIAS = 'VKORG'.
-        LS_COLMAP-FIELDNAME = 'VKORG'.
-      ELSEIF LV_ALIAS = 'DISTRIBUTIONCHANNEL' OR LV_ALIAS = 'VTWEG'.
-        LS_COLMAP-FIELDNAME = 'VTWEG'.
-      ELSEIF LV_ALIAS = 'DIVISION' OR LV_ALIAS = 'SPART'.
-        LS_COLMAP-FIELDNAME = 'SPART'.
-      ELSEIF LV_ALIAS = 'SALESDISTRICT' OR LV_ALIAS = 'BZIRK'.
-        LS_COLMAP-FIELDNAME = 'BZIRK'.
-      ELSEIF LV_ALIAS = 'CUSTOMERGROUP' OR LV_ALIAS = 'KDGRP'.
-        LS_COLMAP-FIELDNAME = 'KDGRP'.
-      ELSEIF LV_ALIAS = 'SALESOFFICE' OR LV_ALIAS = 'VKBUR'.
-        LS_COLMAP-FIELDNAME = 'VKBUR'.
-      ELSEIF LV_ALIAS = 'ORDERPROBABILITY' OR LV_ALIAS = 'AWAHR'.
-        LS_COLMAP-FIELDNAME = 'AWAHR'.
-      ELSEIF LV_ALIAS = 'CURRENCY' OR LV_ALIAS = 'WAERS'.
-        LS_COLMAP-FIELDNAME = 'WAERS'.
-      ELSEIF LV_ALIAS = 'CUSTPRICPROCEDURE' OR LV_ALIAS = 'KALKS'.
-        LS_COLMAP-FIELDNAME = 'KALKS'.
-      ELSEIF LV_ALIAS = 'DELIVERYPRIORITY' OR LV_ALIAS = 'LPRIO'.
-        LS_COLMAP-FIELDNAME = 'LPRIO'.
-      ELSEIF LV_ALIAS = 'DELIVERINGPLANT' OR LV_ALIAS = 'VWERK'.
-        LS_COLMAP-FIELDNAME = 'VWERK'.
-      ELSEIF LV_ALIAS = 'SHIPPINGCONDITIONS' OR LV_ALIAS = 'VSBED'.
-        LS_COLMAP-FIELDNAME = 'VSBED'.
-      ELSEIF LV_ALIAS = 'PARTDLVITEM' OR LV_ALIAS = 'KZTLF'.
-        LS_COLMAP-FIELDNAME = 'KZTLF'.
-      ELSEIF LV_ALIAS = 'INCOTERMS' OR LV_ALIAS = 'INCO1'.
-        LS_COLMAP-FIELDNAME = 'INCO1'.
-      ELSEIF LV_ALIAS = 'INCOTERMSLOCATION1' OR LV_ALIAS = 'INCO2_L'.
-        LS_COLMAP-FIELDNAME = 'INCO2_L'.
-      ELSEIF LV_ALIAS = 'ACCTASSMTGRPCUST' OR LV_ALIAS = 'KTGRD'.
-        LS_COLMAP-FIELDNAME = 'KTGRD'.
-
-        "=== Credit Data alias ===
-      ELSEIF lv_alias CS 'RULE' AND lv_alias CS 'LIMIT'.
-        ls_colmap-fieldname = 'LIMIT_RULE'.
-      ELSEIF LV_ALIAS = 'CREDITSEGMENT' OR LV_ALIAS = 'SEGMENT'.
-        LS_COLMAP-FIELDNAME = 'SEGMENT'.
-      ELSEIF LV_ALIAS = 'CREDITCHECKRULE' OR LV_ALIAS = 'CHECKRULE'.
-        LS_COLMAP-FIELDNAME = 'CHECK_RULE'.
-      ELSEIF LV_ALIAS = 'SCOREVALIDTO' OR LV_ALIAS = 'VALIDTO' OR LV_ALIAS = 'VALIDTOSCORE'.
-        LS_COLMAP-FIELDNAME = 'VALID_TO'.
-      ELSEIF LV_ALIAS = 'SCORECHANGEDON' OR LV_ALIAS = 'DATECREDITSTANDING'.
-        LS_COLMAP-FIELDNAME = 'RATING_CHG_DATE'.
-      ELSEIF LV_ALIAS = 'RISKCLASS'.
-        LS_COLMAP-FIELDNAME = 'RISK_CLASS'.
-      ELSEIF LV_ALIAS = 'FORMULA' OR LV_ALIAS = 'FORMULAFORCALCULATION'.
-        LS_COLMAP-FIELDNAME = 'FORMULA'.
-      ELSEIF LV_ALIAS = 'SCORE'.
-        LS_COLMAP-FIELDNAME = 'SCORE'.
-      ELSEIF LV_ALIAS = 'CUSTOMERCREDITGROUP' OR LV_ALIAS = 'CREDITGROUP'.
-        LS_COLMAP-FIELDNAME = 'CREDIT_GROUP'.
-      ELSEIF LV_ALIAS = 'LIMITNOTDEFINED'.
-        LS_COLMAP-FIELDNAME = 'LIMIT_NOT_DEFINED'.
-      ELSEIF LV_ALIAS = 'LIMITDEFINED' OR LV_ALIAS = 'LIMITDEFINEDFLAG'.
-        LS_COLMAP-FIELDNAME = 'LIMIT_DEFINED'.
-      ELSEIF LV_ALIAS = 'CREDITLIMIT' OR LV_ALIAS = 'LIMIT'.
-        LS_COLMAP-FIELDNAME = 'LIMIT'.
-      ELSEIF lv_alias CS 'VALID' AND lv_alias CS 'REQUEST'.
-        ls_colmap-fieldname = 'LIM_VAL_DATE_REQ'.
-      ELSEIF LV_ALIAS = 'SPECIALATTENTION'.
-        LS_COLMAP-FIELDNAME = 'SPECIAL_ATTENTION'.
-      ELSEIF LV_ALIAS = 'BLOCKEDINCREDITMANAGEMENT' OR LV_ALIAS = 'BLOCKED'.
-        LS_COLMAP-FIELDNAME = 'BLOCKED_IN_CREDIT_MGMT'.
-      ELSEIF LV_ALIAS = 'REASONFORBLOCKINCREDITMANAGEMENT' OR LV_ALIAS = 'BLOCKREASON'.
-        LS_COLMAP-FIELDNAME = 'BLOCK_REASON'.
-      ELSEIF LV_ALIAS = 'DATEINFORMATYYYYMMSSIN8CHARACTERS' OR LV_ALIAS = 'RESUBMISSIONON'.
-        LS_COLMAP-FIELDNAME = 'RESUBMISSION_ON'.
-      ELSE.
+      IF LV_HDR IS INITIAL.
         CONTINUE.
       ENDIF.
 
-      LS_COLMAP-COL = LV_COL.
-      APPEND LS_COLMAP TO LT_COLMAP.
-    ENDIF.
-  ENDDO.
+      " Chuẩn hoá header đọc được
+      DATA(LV_HDR_NORM) = CONV STRING( LV_HDR ).
+      PERFORM NORM_HDR USING LV_HDR_NORM CHANGING LV_HDR_NORM.
 
-*--------------------------------------------------------------------*
-* Tạo map FIELDNAME → DATATYPE để xử lý DATS
-*--------------------------------------------------------------------*
-  DATA: LT_FIELDTYPE TYPE HASHED TABLE OF STRING WITH UNIQUE KEY TABLE_LINE.
+      DATA(LV_FOUND) = ''.
+      LOOP AT LT_DFIES INTO DATA(LS_DF).
+        DATA(L_TRY1) = CONV STRING( LS_DF-FIELDNAME ).
+        DATA(L_TRY2) = CONV STRING( LS_DF-SCRTEXT_L ).
+        DATA(L_TRY3) = CONV STRING( LS_DF-SCRTEXT_M ).
+        DATA(L_TRY4) = CONV STRING( LS_DF-SCRTEXT_S ).
+        DATA(L_TRY5) = CONV STRING( LS_DF-REPTEXT ).
 
-  LOOP AT LT_DFIES INTO DATA(LS_DFT).
-    INSERT |{ LS_DFT-fieldname }#{ LS_DFT-datatype }| INTO TABLE LT_FIELDTYPE.
-  ENDLOOP.
+        PERFORM NORM_HDR USING L_TRY1 CHANGING L_TRY1.
+        PERFORM NORM_HDR USING L_TRY2 CHANGING L_TRY2.
+        PERFORM NORM_HDR USING L_TRY3 CHANGING L_TRY3.
+        PERFORM NORM_HDR USING L_TRY4 CHANGING L_TRY4.
+        PERFORM NORM_HDR USING L_TRY5 CHANGING L_TRY5.
 
-*--------------------------------------------------------------------*
-* 3️⃣ Đọc dữ liệu từ dòng 4 trở đi
-*--------------------------------------------------------------------*
-  LV_MAX_ROW = IO_WS->GET_HIGHEST_ROW( ).
-
-  DO ( LV_MAX_ROW - 3 ) TIMES.
-    LV_ROW = SY-INDEX + 3.
-
-    DATA(LV_ANY) = ''.
-    LOOP AT LT_COLMAP INTO LS_COLMAP.
-      CLEAR LV_VAL.
-      IO_WS->GET_CELL(
-        EXPORTING IP_ROW = LV_ROW IP_COLUMN = LS_COLMAP-COL
-        IMPORTING EP_VALUE = LV_VAL ).
-      IF LV_VAL IS NOT INITIAL.
-        LV_ANY = 'X'.
-        EXIT.
-      ENDIF.
-    ENDLOOP.
-
-    IF LV_ANY IS INITIAL.
-      CONTINUE.
-    ENDIF.
-
-    APPEND INITIAL LINE TO CT_DATA ASSIGNING <FS_LINE>.
-*--------------------------------------------------------------------*
-* 4️⃣ Gán hoặc lấy REQ_ID từ GT_REQMAP
-*--------------------------------------------------------------------*
-    ASSIGN COMPONENT 'REQ_ID' OF STRUCTURE <fs_line> TO <f_field>.
-    IF <f_field> IS ASSIGNED.
-
-      IF iv_mode = 'RESUBMIT'.
-        "== File Resubmit có sẵn REQ_ID trong Excel
-        READ TABLE lt_colmap INTO ls_colmap WITH KEY fieldname = 'REQ_ID'.
-        IF sy-subrc = 0.
-          io_ws->get_cell(
-            EXPORTING ip_row = lv_row ip_column = ls_colmap-col
-            IMPORTING ep_value = lv_val ).
-          IF lv_val IS NOT INITIAL.
-            <f_field> = lv_val.
-          ENDIF.
+        IF LV_HDR_NORM = L_TRY1 OR LV_HDR_NORM = L_TRY2 OR LV_HDR_NORM = L_TRY3
+           OR LV_HDR_NORM = L_TRY4 OR LV_HDR_NORM = L_TRY5.
+          LS_COLMAP-COL       = LV_COL.
+          LS_COLMAP-FIELDNAME = LS_DF-FIELDNAME.
+          APPEND LS_COLMAP TO LT_COLMAP.
+          LV_FOUND = 'X'.
+          EXIT.
         ENDIF.
+      ENDLOOP.
 
-      ELSEIF iv_mode = 'NEW'.
-        DATA(ls_map) = VALUE ty_reqmap( ).
+      IF LV_FOUND IS INITIAL.
+        DATA(LV_ALIAS) = LV_HDR_NORM.
 
-        "🆕 CR xử lý riêng (không theo dòng Excel)
-        IF iv_tab = 'ZCUST_BP_STG_CR'.
-          DATA(lv_index) = lines( gt_reqmap ) - lines( ct_data ) + 1.
-          READ TABLE gt_reqmap INTO ls_map INDEX lv_index.
-          IF sy-subrc = 0 AND ls_map-req_id IS NOT INITIAL.
-            <f_field> = ls_map-req_id.
-          ELSE.
-            "❗Không sinh REQ_ID mới cho CR – ghi lỗi hoặc skip
-            ASSIGN COMPONENT 'STATUS' OF STRUCTURE <fs_line> TO <f_field>.
-            IF <f_field> IS ASSIGNED.
-              <f_field> = 'ERROR'.
-            ENDIF.
-            " tuỳ chọn 1: ghi lỗi vào bộ nhớ validator
-            zcl_fa25sap07_validator=>add_error(
-              iv_field = 'REQ_ID'
-              iv_msg   = 'CR row cannot be mapped to an existing REQ_ID (GEN/FI/SA).'
-            ).
-            " tuỳ chọn 2 (nếu muốn skip dòng CR không map được):
-            " DELETE ct_data INDEX lines( ct_data ).
-            CONTINUE.
-          ENDIF.
-        ELSEIF iv_tab = 'ZCUST_BP_STG_GEN'.
-          "== GEN là nguồn tạo mới REQ_ID
-          DATA lv_new_reqid TYPE zefa25_req_id.
-          PERFORM get_or_create_reqid USING 'REQ' iv_tab CHANGING lv_new_reqid.
-          ls_map-excel_row = lv_row.
-          ls_map-req_id    = lv_new_reqid.
-          APPEND ls_map TO gt_reqmap.
-          <f_field> = lv_new_reqid.
+        IF LV_ALIAS = 'BPCATEGORY'.
+          LS_COLMAP-FIELDNAME = 'BP_TYPE'.
+        ELSEIF LV_ALIAS = 'CUSTOMERROLE'.
+          LS_COLMAP-FIELDNAME = 'CUSTOMER_ROLE'.
+        ELSEIF LV_ALIAS = 'FIRSTNAME'.
+          LS_COLMAP-FIELDNAME = 'FIRST_NAME'.
+        ELSEIF LV_ALIAS = 'LASTNAME'.
+          LS_COLMAP-FIELDNAME = 'LAST_NAME'.
+        ELSEIF LV_ALIAS = 'SEARCHTERM1'.
+          LS_COLMAP-FIELDNAME = 'SORT1'.
+        ELSEIF LV_ALIAS = 'SEARCHTERM2'.
+          LS_COLMAP-FIELDNAME = 'SORT2'.
+        ELSEIF LV_ALIAS = 'HOUSENUMBER'.
+          LS_COLMAP-FIELDNAME = 'HOUSE_NUM'.
+        ELSEIF LV_ALIAS = 'CITY'.
+          LS_COLMAP-FIELDNAME = 'CITY1'.
+        ELSEIF LV_ALIAS = 'DISTRICT'.
+          LS_COLMAP-FIELDNAME = 'CITY2'.
+        ELSEIF LV_ALIAS = 'LANGUAGE' OR LV_ALIAS = 'LANGU'.
+          LS_COLMAP-FIELDNAME = 'LANGU'.
+        ELSEIF LV_ALIAS = 'TIMEZONE'.
+          LS_COLMAP-FIELDNAME = 'TIME_ZONE'.
+        ELSEIF LV_ALIAS = 'TAXJURISDICTION'.
+          LS_COLMAP-FIELDNAME = 'TAXJURCODE'.
+        ELSEIF LV_ALIAS = 'TELEPHONE' OR LV_ALIAS = 'TELNUMBER'.
+          LS_COLMAP-FIELDNAME = 'TEL_NUMBER'.
+        ELSEIF LV_ALIAS = 'MOBILEPHONE'.
+          LS_COLMAP-FIELDNAME = 'MOB_NUMBER'.
+        ELSEIF LV_ALIAS = 'FAX'.
+          LS_COLMAP-FIELDNAME = 'FAX_NUMBER'.
+        ELSEIF LV_ALIAS = 'EMAILADDRESS'.
+          LS_COLMAP-FIELDNAME = 'EMAIL'.
+        ELSEIF LV_ALIAS = 'VALIDFROM'.
+          LS_COLMAP-FIELDNAME = 'ADDR_VALID_FROM'.
 
+          "=== Sales Area Data alias ===
+        ELSEIF LV_ALIAS = 'SALESORGANIZATION' OR LV_ALIAS = 'VKORG'.
+          LS_COLMAP-FIELDNAME = 'VKORG'.
+        ELSEIF LV_ALIAS = 'DISTRIBUTIONCHANNEL' OR LV_ALIAS = 'VTWEG'.
+          LS_COLMAP-FIELDNAME = 'VTWEG'.
+        ELSEIF LV_ALIAS = 'DIVISION' OR LV_ALIAS = 'SPART'.
+          LS_COLMAP-FIELDNAME = 'SPART'.
+        ELSEIF LV_ALIAS = 'SALESDISTRICT' OR LV_ALIAS = 'BZIRK'.
+          LS_COLMAP-FIELDNAME = 'BZIRK'.
+        ELSEIF LV_ALIAS = 'CUSTOMERGROUP' OR LV_ALIAS = 'KDGRP'.
+          LS_COLMAP-FIELDNAME = 'KDGRP'.
+        ELSEIF LV_ALIAS = 'SALESOFFICE' OR LV_ALIAS = 'VKBUR'.
+          LS_COLMAP-FIELDNAME = 'VKBUR'.
+        ELSEIF LV_ALIAS = 'ORDERPROBABILITY' OR LV_ALIAS = 'AWAHR'.
+          LS_COLMAP-FIELDNAME = 'AWAHR'.
+        ELSEIF LV_ALIAS = 'CURRENCY' OR LV_ALIAS = 'WAERS'.
+          LS_COLMAP-FIELDNAME = 'WAERS'.
+        ELSEIF LV_ALIAS = 'CUSTPRICPROCEDURE' OR LV_ALIAS = 'KALKS'.
+          LS_COLMAP-FIELDNAME = 'KALKS'.
+        ELSEIF LV_ALIAS = 'DELIVERYPRIORITY' OR LV_ALIAS = 'LPRIO'.
+          LS_COLMAP-FIELDNAME = 'LPRIO'.
+        ELSEIF LV_ALIAS = 'DELIVERINGPLANT' OR LV_ALIAS = 'VWERK'.
+          LS_COLMAP-FIELDNAME = 'VWERK'.
+        ELSEIF LV_ALIAS = 'SHIPPINGCONDITIONS' OR LV_ALIAS = 'VSBED'.
+          LS_COLMAP-FIELDNAME = 'VSBED'.
+        ELSEIF LV_ALIAS = 'PARTDLVITEM' OR LV_ALIAS = 'KZTLF'.
+          LS_COLMAP-FIELDNAME = 'KZTLF'.
+        ELSEIF LV_ALIAS = 'INCOTERMS' OR LV_ALIAS = 'INCO1'.
+          LS_COLMAP-FIELDNAME = 'INCO1'.
+        ELSEIF LV_ALIAS = 'INCOTERMSLOCATION1' OR LV_ALIAS = 'INCO2_L'.
+          LS_COLMAP-FIELDNAME = 'INCO2_L'.
+        ELSEIF LV_ALIAS = 'ACCTASSMTGRPCUST' OR LV_ALIAS = 'KTGRD'.
+          LS_COLMAP-FIELDNAME = 'KTGRD'.
+        ELSEIF LV_ALIAS = 'TERMSOFPAYMENT'.
+          LS_COLMAP-FIELDNAME = 'ZTERM'.
+
+          "=== Credit Data alias ===
+        ELSEIF lv_alias CS 'RULE' AND lv_alias CS 'LIMIT'.
+          ls_colmap-fieldname = 'LIMIT_RULE'.
+        ELSEIF LV_ALIAS = 'CREDITSEGMENT' OR LV_ALIAS = 'SEGMENT'.
+          LS_COLMAP-FIELDNAME = 'SEGMENT'.
+        ELSEIF LV_ALIAS = 'CREDITCHECKRULE' OR LV_ALIAS = 'CHECKRULE'.
+          LS_COLMAP-FIELDNAME = 'CHECK_RULE'.
+        ELSEIF LV_ALIAS = 'SCOREVALIDTO' OR LV_ALIAS = 'VALIDTO' OR LV_ALIAS = 'VALIDTOSCORE'.
+          LS_COLMAP-FIELDNAME = 'VALID_TO'.
+        ELSEIF LV_ALIAS = 'SCORECHANGEDON' OR LV_ALIAS = 'DATECREDITSTANDING'.
+          LS_COLMAP-FIELDNAME = 'RATING_CHG_DATE'.
+        ELSEIF LV_ALIAS = 'RISKCLASS'.
+          LS_COLMAP-FIELDNAME = 'RISK_CLASS'.
+        ELSEIF LV_ALIAS = 'FORMULA' OR LV_ALIAS = 'FORMULAFORCALCULATION'.
+          LS_COLMAP-FIELDNAME = 'FORMULA'.
+        ELSEIF LV_ALIAS = 'SCORE'.
+          LS_COLMAP-FIELDNAME = 'SCORE'.
+        ELSEIF LV_ALIAS = 'CUSTOMERCREDITGROUP' OR LV_ALIAS = 'CREDITGROUP'.
+          LS_COLMAP-FIELDNAME = 'CREDIT_GROUP'.
+        ELSEIF LV_ALIAS = 'LIMITNOTDEFINED'.
+          LS_COLMAP-FIELDNAME = 'LIMIT_NOT_DEFINED'.
+        ELSEIF LV_ALIAS = 'LIMITDEFINED' OR LV_ALIAS = 'LIMITDEFINEDFLAG'.
+          LS_COLMAP-FIELDNAME = 'LIMIT_DEFINED'.
+        ELSEIF LV_ALIAS = 'CREDITLIMIT' OR LV_ALIAS = 'LIMIT'.
+          LS_COLMAP-FIELDNAME = 'LIMIT'.
+        ELSEIF lv_alias CS 'VALID' AND lv_alias CS 'REQUEST'.
+          ls_colmap-fieldname = 'LIM_VAL_DATE_REQ'.
+        ELSEIF LV_ALIAS = 'SPECIALATTENTION'.
+          LS_COLMAP-FIELDNAME = 'SPECIAL_ATTENTION'.
+        ELSEIF LV_ALIAS = 'BLOCKEDINCREDITMANAGEMENT' OR LV_ALIAS = 'BLOCKED'.
+          LS_COLMAP-FIELDNAME = 'BLOCKED_IN_CREDIT_MGMT'.
+        ELSEIF LV_ALIAS = 'REASONFORBLOCKINCREDITMANAGEMENT' OR LV_ALIAS = 'BLOCKREASON'.
+          LS_COLMAP-FIELDNAME = 'BLOCK_REASON'.
+        ELSEIF LV_ALIAS = 'DATEINFORMATYYYYMMSSIN8CHARACTERS' OR LV_ALIAS = 'RESUBMISSIONON'.
+          LS_COLMAP-FIELDNAME = 'RESUBMISSION_ON'.
         ELSE.
-          "== FI/SA dùng lại REQ_ID theo dòng GEN
-          READ TABLE gt_reqmap INTO ls_map WITH KEY excel_row = lv_row.
-          IF sy-subrc = 0.
-            <f_field> = ls_map-req_id.
-          ELSE.
-            " fallback lấy REQ_ID gần nhất
-            READ TABLE gt_reqmap INTO ls_map INDEX sy-tabix.
-            IF sy-subrc = 0.
-              <f_field> = ls_map-req_id.
-            ELSE.
-              PERFORM get_or_create_reqid USING 'REQ' iv_tab CHANGING <f_field>.
-            ENDIF.
-          ENDIF.
+          CONTINUE.
         ENDIF.
+
+        LS_COLMAP-COL = LV_COL.
+        APPEND LS_COLMAP TO LT_COLMAP.
       ENDIF.
-    ENDIF.
-*--------------------------------------------------------------------*
-* 5️⃣ Gán STATUS theo mode
-*--------------------------------------------------------------------*
-    ASSIGN COMPONENT 'STATUS' OF STRUCTURE <FS_LINE> TO <F_FIELD>.
-    IF <F_FIELD> IS ASSIGNED.
-      IF IV_MODE = 'RESUBMIT'.
-        <F_FIELD> = 'ERROR'.
-      ELSE.
-        <F_FIELD> = 'NEW'.
-      ENDIF.
-    ENDIF.
+    ENDDO.
 
-*--------------------------------------------------------------------*
-* 6️⃣ Gán các field khác (theo mapping)
-*--------------------------------------------------------------------*
-    LOOP AT LT_COLMAP INTO LS_COLMAP.
+    DATA: LT_FIELDTYPE TYPE HASHED TABLE OF STRING WITH UNIQUE KEY TABLE_LINE.
 
-      IO_WS->GET_CELL(
-        EXPORTING ip_row = LV_ROW ip_column = LS_COLMAP-col
-        IMPORTING ep_value = LV_VAL ).
+    LOOP AT LT_DFIES INTO DATA(LS_DFT).
+      INSERT |{ LS_DFT-fieldname }#{ LS_DFT-datatype }| INTO TABLE LT_FIELDTYPE.
+    ENDLOOP.
 
-      ASSIGN COMPONENT LS_COLMAP-fieldname OF STRUCTURE <FS_LINE> TO <F_FIELD>.
-      IF <F_FIELD> IS NOT ASSIGNED.
+    LV_MAX_ROW = IO_WS->GET_HIGHEST_ROW( ).
+
+    DO ( LV_MAX_ROW - 3 ) TIMES.
+      LV_ROW = SY-INDEX + 3.
+
+      DATA(LV_ANY) = ''.
+      LOOP AT LT_COLMAP INTO LS_COLMAP.
+        CLEAR LV_VAL.
+        IO_WS->GET_CELL(
+          EXPORTING IP_ROW = LV_ROW IP_COLUMN = LS_COLMAP-COL
+          IMPORTING EP_VALUE = LV_VAL ).
+        IF LV_VAL IS NOT INITIAL.
+          LV_ANY = 'X'.
+          EXIT.
+        ENDIF.
+      ENDLOOP.
+
+      IF LV_ANY IS INITIAL.
         CONTINUE.
       ENDIF.
 
-      " Tìm datatype từ DFIES
-      READ TABLE LT_DFIES INTO LS_DF
-        WITH KEY fieldname = LS_COLMAP-fieldname BINARY SEARCH.
+      APPEND INITIAL LINE TO CT_DATA ASSIGNING <FS_LINE>.
 
-      "Nếu là DATS → normalize value trước khi gán
-      IF sy-subrc = 0 AND LS_DF-datatype = 'DATS'.
-        DATA(LV_NORM) = LV_VAL.
-        PERFORM normalize_date_field USING LS_COLMAP-fieldname CHANGING LV_NORM.
-        <F_FIELD> = LV_NORM.
-      ELSE.
-        <F_FIELD> = LV_VAL.
+      ASSIGN COMPONENT 'REQ_ID' OF STRUCTURE <fs_line> TO <f_field>.
+      IF <f_field> IS ASSIGNED.
+
+        IF iv_mode = 'RESUBMIT'.
+
+          READ TABLE lt_colmap INTO ls_colmap WITH KEY fieldname = 'REQ_ID'.
+          IF sy-subrc = 0.
+            io_ws->get_cell(
+              EXPORTING ip_row = lv_row ip_column = ls_colmap-col
+              IMPORTING ep_value = lv_val ).
+            IF lv_val IS NOT INITIAL.
+              <f_field> = lv_val.
+            ENDIF.
+          ENDIF.
+        ELSE.
+          DATA(ls_map) = VALUE ty_reqmap( ).
+          IF iv_tab = 'ZCUST_BP_STG_GEN'.
+
+            DATA(lv_new_reqid) = VALUE zefa25_req_id( ).
+            PERFORM get_or_create_reqid USING 'REQ' iv_tab CHANGING lv_new_reqid.
+
+            ls_map-excel_row = lv_row.
+            ls_map-req_id    = lv_new_reqid.
+            APPEND ls_map TO gt_reqmap.
+
+            <f_field> = lv_new_reqid.
+
+          ELSEIF iv_tab = 'ZCUST_BP_STG_CR'.
+
+            READ TABLE gt_reqmap INTO ls_map WITH KEY excel_row = lv_row.
+            IF sy-subrc = 0 AND ls_map-req_id IS NOT INITIAL.
+
+              <f_field> = ls_map-req_id.
+
+            ELSE.
+              ASSIGN COMPONENT 'STATUS' OF STRUCTURE <fs_line> TO <f_field>.
+              IF <f_field> IS ASSIGNED.
+                <f_field> = 'ERROR'.
+              ENDIF.
+
+              zcl_fa25sap07_validator=>add_error(
+                iv_field = 'REQ_ID'
+                iv_msg   = |CR row (Excel row { lv_row }) cannot be mapped to any GEN REQ_ID.|
+              ).
+
+              CONTINUE.
+            ENDIF.
+
+          ELSE.
+
+            READ TABLE gt_reqmap INTO ls_map WITH KEY excel_row = lv_row.
+            IF sy-subrc = 0.
+
+              <f_field> = ls_map-req_id.
+
+            ELSE.
+              DATA(lv_new_reqid2) = VALUE zefa25_req_id( ).
+              PERFORM get_or_create_reqid USING 'REQ' iv_tab CHANGING lv_new_reqid2.
+              <f_field> = lv_new_reqid2.
+            ENDIF.
+
+          ENDIF.
+        ENDIF.
       ENDIF.
 
-    ENDLOOP.
-  ENDDO.
+      ASSIGN COMPONENT 'STATUS' OF STRUCTURE <FS_LINE> TO <F_FIELD>.
+      IF <F_FIELD> IS ASSIGNED.
+        IF IV_MODE = 'RESUBMIT'.
+          <F_FIELD> = 'ERROR'.
+        ELSE.
+          <F_FIELD> = 'NEW'.
+        ENDIF.
+      ENDIF.
+
+      LOOP AT LT_COLMAP INTO LS_COLMAP.
+
+        IO_WS->GET_CELL(
+          EXPORTING ip_row = LV_ROW ip_column = LS_COLMAP-col
+          IMPORTING ep_value = LV_VAL ).
+
+        ASSIGN COMPONENT LS_COLMAP-fieldname OF STRUCTURE <FS_LINE> TO <F_FIELD>.
+        IF <F_FIELD> IS NOT ASSIGNED.
+          CONTINUE.
+        ENDIF.
+
+        " Tìm datatype từ DFIES
+        READ TABLE LT_DFIES INTO LS_DF
+          WITH KEY fieldname = LS_COLMAP-fieldname BINARY SEARCH.
+
+        IF sy-subrc = 0 AND LS_DF-datatype = 'DATS'.
+          DATA(LV_NORM) = LV_VAL.
+          PERFORM normalize_date_field USING LS_COLMAP-fieldname CHANGING LV_NORM.
+          <F_FIELD> = LV_NORM.
+        ELSE.
+          <F_FIELD> = LV_VAL.
+        ENDIF.
+
+      ENDLOOP.
+
+      IF iv_mode = 'NEW'.
+
+        "==== CREATED_BY ====
+        ASSIGN COMPONENT 'CREATED_BY' OF STRUCTURE <FS_LINE> TO <F_FIELD>.
+        IF <F_FIELD> IS ASSIGNED.
+          <F_FIELD> = sy-uname.
+        ENDIF.
+
+        "==== CREATED_AT ====
+        ASSIGN COMPONENT 'CREATED_AT' OF STRUCTURE <FS_LINE> TO <F_FIELD>.
+        IF <F_FIELD> IS ASSIGNED.
+          <F_FIELD> = |{ sy-datum }{ sy-uzeit }|.
+        ENDIF.
+
+      ELSEIF iv_mode = 'RESUBMIT'.
+
+        "=== CHANGED_BY – force luôn system user ===
+        ASSIGN COMPONENT 'CHANGED_BY' OF STRUCTURE <FS_LINE> TO <F_FIELD>.
+        IF <F_FIELD> IS ASSIGNED.
+          <F_FIELD> = sy-uname.
+        ENDIF.
+
+        "=== CHANGED_AT – force luôn system date ===
+        ASSIGN COMPONENT 'CHANGED_AT' OF STRUCTURE <FS_LINE> TO <F_FIELD>.
+        IF <F_FIELD> IS ASSIGNED.
+          <F_FIELD> = sy-datum.  "CHỈ date, không dùng timestamp
+        ENDIF.
+      ENDIF.
+    ENDDO.
 
 ENDFORM.
 *--------------------------------------------------------------------*
-* Helper: Chuẩn hóa chuỗi header an toàn (không thể loop)
+* Helper
 *--------------------------------------------------------------------*
 FORM NORM_HDR USING    IV_TEXT TYPE STRING
               CHANGING CV_NORM TYPE STRING.
@@ -1269,13 +1117,6 @@ FORM NORM_HDR USING    IV_TEXT TYPE STRING
   IF CV_NORM IS INITIAL.
     RETURN.
   ENDIF.
-
-*  "REMOVE LINE BREAKS
-*  REPLACE ALL OCCURRENCES OF cl_abap_char_utilities=>cr_lf IN cv_norm WITH ''.
-*  REPLACE ALL OCCURRENCES OF cl_abap_char_utilities=>newline IN cv_norm WITH ''.
-*
-*  "REMOVE UNICODE SPACES (NBSP / NARROW SPACE)
-*  REPLACE ALL OCCURRENCES OF REGEX '[\x{00A0}\x{202F}\x{2007}]' IN cv_norm WITH ''.
 
   "UPPERCASE
   TRANSLATE cv_norm TO UPPER CASE.
@@ -1290,7 +1131,6 @@ ENDFORM.
 FORM HIGHLIGHT_CELLS USING IT_ERRS TYPE ZCL_FA25SAP07_VALIDATOR=>TY_ERROR_TAB.
   DATA: LS_COLOR TYPE LVC_S_SCOL.
 
-  "=== Clear old colors before highlighting again ===
   LOOP AT GT_GEN_ALV ASSIGNING FIELD-SYMBOL(<GEN_CLEAR>).
     CLEAR <GEN_CLEAR>-CELLTAB.
   ENDLOOP.
@@ -1304,7 +1144,6 @@ FORM HIGHLIGHT_CELLS USING IT_ERRS TYPE ZCL_FA25SAP07_VALIDATOR=>TY_ERROR_TAB.
     CLEAR <CR_CLEAR>-CELLTAB.
   ENDLOOP.
 
-  "=== Highlight error cells (red)
   LOOP AT IT_ERRS ASSIGNING FIELD-SYMBOL(<ERR>).
 
     "=== GEN ===
@@ -1313,8 +1152,8 @@ FORM HIGHLIGHT_CELLS USING IT_ERRS TYPE ZCL_FA25SAP07_VALIDATOR=>TY_ERROR_TAB.
     IF SY-SUBRC = 0.
       CLEAR LS_COLOR.
       LS_COLOR-FNAME        = <ERR>-FIELD.
-      LS_COLOR-COLOR-COL    = 6.   " 6 = đỏ
-      LS_COLOR-COLOR-INT    = 0.   " 0 = nhạt
+      LS_COLOR-COLOR-COL    = 6.
+      LS_COLOR-COLOR-INT    = 0.
       LS_COLOR-COLOR-INV    = 0.
       APPEND LS_COLOR TO <GEN>-CELLTAB.
     ENDIF.
@@ -1392,9 +1231,43 @@ FORM HIGHLIGHT_CELLS USING IT_ERRS TYPE ZCL_FA25SAP07_VALIDATOR=>TY_ERROR_TAB.
   IF GO_ALV_SA  IS BOUND. GO_ALV_SA->REFRESH_TABLE_DISPLAY( ). ENDIF.
   IF GO_ALV_CR  IS BOUND. GO_ALV_CR->REFRESH_TABLE_DISPLAY( ). ENDIF.
 ENDFORM.
+*---------------------------------------------------------------------*
+*  FORM FLUSH_CURRENT_VIEW
+*---------------------------------------------------------------------*
+FORM flush_current_view .
+
+  CASE gv_active_view.
+
+    WHEN 'G'.
+      IF go_alv_gen IS BOUND.
+        go_alv_gen->check_changed_data( ).
+        PERFORM save_work USING 'GEN'.
+      ENDIF.
+
+    WHEN 'F'.
+      IF go_alv_fi IS BOUND.
+        go_alv_fi->check_changed_data( ).
+        PERFORM save_work USING 'FI'.
+      ENDIF.
+
+    WHEN 'S'.
+      IF go_alv_sa IS BOUND.
+        go_alv_sa->check_changed_data( ).
+        PERFORM save_work USING 'SA'.
+      ENDIF.
+
+    WHEN 'C'.
+      IF go_alv_cr IS BOUND.
+        go_alv_cr->check_changed_data( ).
+        PERFORM save_work USING 'CR'.
+      ENDIF.
+
+    WHEN OTHERS.
+  ENDCASE.
+
+ENDFORM.
 *&---------------------------------------------------------------------*
 *& Form SHOW_ALV_IN_BODY
-*&   Hiển thị ALV GEN/FI/SA vào cột 2 (go_cont_alv)
 *&---------------------------------------------------------------------*
 FORM SHOW_ALV_IN_BODY USING IV_TYPE TYPE C.
 
@@ -1403,7 +1276,6 @@ FORM SHOW_ALV_IN_BODY USING IV_TYPE TYPE C.
         LS_LAYO    TYPE LVC_S_LAYO,
         LV_TABNAME TYPE TABNAME.
 
-  " 0) Xác định grid hiện hành theo loại
   LO_GRID = SWITCH #( IV_TYPE
     WHEN 'GEN' THEN GO_ALV_GEN
     WHEN 'FI'  THEN GO_ALV_FI
@@ -1416,7 +1288,6 @@ FORM SHOW_ALV_IN_BODY USING IV_TYPE TYPE C.
     CREATE OBJECT GO_ALV_EVENT TYPE ZCL_FA25SAP07_ALV_HANDLER.
   ENDIF.
 
-  " 2) Fieldcatalog theo DDIC
   CASE IV_TYPE.
     WHEN 'GEN'. LV_TABNAME = 'ZCUST_BP_STG_GEN'.
     WHEN 'FI'.  LV_TABNAME = 'ZCUST_BP_STG_FI'.
@@ -1425,17 +1296,14 @@ FORM SHOW_ALV_IN_BODY USING IV_TYPE TYPE C.
   ENDCASE.
   PERFORM BUILD_FCAT_FROM_DDIC USING LV_TABNAME CHANGING LT_FCAT.
 
-  " 3) Layout cơ bản
   LS_LAYO-EDIT       = ABAP_TRUE.
   LS_LAYO-CTAB_FNAME = 'CELLTAB'.
   LS_LAYO-INFO_FNAME = 'ROWCOLOR'.
   LS_LAYO-ZEBRA      = ABAP_TRUE.
   LS_LAYO-CWIDTH_OPT = ABAP_TRUE.
 
-  " 4) Build working table từ staging
   PERFORM BUILD_WORK_ALV_TABLES USING IV_TYPE.
 
-  " 5) Free các ALV khác để tránh đè control
   IF GO_ALV_GEN IS BOUND AND IV_TYPE <> 'GEN'.
     GO_ALV_GEN->FREE( ). CLEAR GO_ALV_GEN.
   ENDIF.
@@ -1449,10 +1317,8 @@ FORM SHOW_ALV_IN_BODY USING IV_TYPE TYPE C.
     GO_ALV_CR->FREE( ).  CLEAR GO_ALV_CR.
   ENDIF.
 
-
-  " 6) Tạo mới hoặc refresh ngay TRONG cột 2 (go_cont_alv)
   IF LO_GRID IS INITIAL.
-    CREATE OBJECT LO_GRID EXPORTING I_PARENT = GO_CONT_ALV.   " <== quan trọng
+    CREATE OBJECT LO_GRID EXPORTING I_PARENT = GO_CONT_ALV.
 
     CASE IV_TYPE.
       WHEN 'GEN'.
@@ -1478,7 +1344,6 @@ FORM SHOW_ALV_IN_BODY USING IV_TYPE TYPE C.
           CHANGING  IT_OUTTAB = GT_CR_ALV IT_FIELDCATALOG = LT_FCAT ).
     ENDCASE.
 
-    " Gắn event
 *    SET HANDLER GO_ALV_EVENT->HANDLE_TOOLBAR      FOR LO_GRID.
     SET HANDLER GO_ALV_EVENT->HANDLE_USER_COMMAND FOR LO_GRID.
     SET HANDLER GO_ALV_EVENT->HANDLE_DATA_CHANGED FOR LO_GRID.
@@ -1499,11 +1364,12 @@ FORM SHOW_ALV_IN_BODY USING IV_TYPE TYPE C.
     WHEN 'CR'.  GO_ALV_CR  = LO_GRID.
   ENDCASE.
 
-  " 8) Cập nhật header
   PERFORM REFRESH_SUMMARY_HEADER.
 
 ENDFORM.
-
+*&---------------------------------------------------------------------*
+*& Form BUILD_WORK_ALV_TABLES
+*&---------------------------------------------------------------------*
 FORM BUILD_WORK_ALV_TABLES USING IV_TYPE TYPE C.
   CASE IV_TYPE.
     WHEN 'GEN'.
@@ -1533,9 +1399,442 @@ FORM BUILD_WORK_ALV_TABLES USING IV_TYPE TYPE C.
   ENDCASE.
 ENDFORM.
 *&---------------------------------------------------------------------*
-*& Form log_validation_errors
+*& Form add_summary_sheet
 *&---------------------------------------------------------------------*
-*& Ghi toàn bộ lỗi từ class validator vào bảng ZCUST_BP_STG_ERR
+FORM ADD_SUMMARY_SHEET USING IO_EXCEL TYPE REF TO ZCL_EXCEL
+                             IT_ERRS  TYPE TY_T_STG_ERR.
+
+  DATA: LO_WS          TYPE REF TO ZCL_EXCEL_WORKSHEET,
+        LO_STYLE_TITLE TYPE REF TO ZCL_EXCEL_STYLE,
+        LO_STYLE_HDR   TYPE REF TO ZCL_EXCEL_STYLE,
+        LO_STYLE_ZEBRA TYPE REF TO ZCL_EXCEL_STYLE,
+        LO_STYLE_TEXT  TYPE REF TO ZCL_EXCEL_STYLE,
+        LV_ROW         TYPE I VALUE 1,
+        LV_COL         TYPE I VALUE 1,
+        LV_CNT_GEN     TYPE I,
+        LV_CNT_FI      TYPE I,
+        LV_CNT_SA      TYPE I,
+        LV_CNT_CR      TYPE I.
+
+  LO_WS = IO_EXCEL->ADD_NEW_WORKSHEET( IP_TITLE = 'SUMMARY' ).
+
+  "---------------------------------------------------------
+  " Style definitions
+  "---------------------------------------------------------
+  LO_STYLE_TITLE = IO_EXCEL->ADD_NEW_STYLE( ).
+  LO_STYLE_TITLE->FONT->BOLD = ABAP_TRUE.
+  LO_STYLE_TITLE->FONT->SIZE = 14.
+  LO_STYLE_TITLE->FONT->COLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>C_WHITE.
+  LO_STYLE_TITLE->FILL->FILLTYPE = ZCL_EXCEL_STYLE_FILL=>C_FILL_SOLID.
+  LO_STYLE_TITLE->FILL->FGCOLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>CREATE_NEW_ARGB(
+        IP_RED = '00' IP_GREEN = '50' IP_BLU = '90' ).
+  LO_STYLE_TITLE->ALIGNMENT->HORIZONTAL = ZCL_EXCEL_STYLE_ALIGNMENT=>C_HORIZONTAL_CENTER.
+
+  LO_STYLE_HDR = IO_EXCEL->ADD_NEW_STYLE( ).
+  LO_STYLE_HDR->FONT->BOLD = ABAP_TRUE.
+  LO_STYLE_HDR->FILL->FILLTYPE = ZCL_EXCEL_STYLE_FILL=>C_FILL_SOLID.
+  LO_STYLE_HDR->FILL->FGCOLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>CREATE_NEW_ARGB(
+        IP_RED = '00' IP_GREEN = '70' IP_BLU = 'C0' ).
+  LO_STYLE_HDR->FONT->COLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>C_WHITE.
+
+  LO_STYLE_ZEBRA = IO_EXCEL->ADD_NEW_STYLE( ).
+  LO_STYLE_ZEBRA->FILL->FILLTYPE = ZCL_EXCEL_STYLE_FILL=>C_FILL_SOLID.
+  LO_STYLE_ZEBRA->FILL->FGCOLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>CREATE_NEW_ARGB(
+        IP_RED = 'F9' IP_GREEN = 'F9' IP_BLU = 'F9' ).
+
+  LO_STYLE_TEXT = IO_EXCEL->ADD_NEW_STYLE( ).
+  LO_STYLE_TEXT->ALIGNMENT->VERTICAL = ZCL_EXCEL_STYLE_ALIGNMENT=>C_VERTICAL_TOP.
+  LO_STYLE_TEXT->ALIGNMENT->WRAPTEXT = ABAP_TRUE.
+
+  "---------------------------------------------------------
+  " 1️. Title
+  "---------------------------------------------------------
+  LO_WS->SET_MERGE( IP_ROW = LV_ROW IP_ROW_TO = LV_ROW IP_COLUMN_START = 1 IP_COLUMN_END = 5 ).
+  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 1 IP_VALUE = 'Error Summary' IP_STYLE = LO_STYLE_TITLE ).
+  LV_ROW = LV_ROW + 2.
+
+  "---------------------------------------------------------
+  " 2️. Tổng quan
+  "---------------------------------------------------------
+  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 1 IP_VALUE = 'Section'     IP_STYLE = LO_STYLE_HDR ).
+  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 2 IP_VALUE = 'Error Count' IP_STYLE = LO_STYLE_HDR ).
+  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 3 IP_VALUE = 'Status'      IP_STYLE = LO_STYLE_HDR ).
+  LV_ROW += 1.
+
+  LOOP AT IT_ERRS INTO DATA(LS_ERR).
+    CASE LS_ERR-TABLE_NAME.
+      WHEN 'GEN'. LV_CNT_GEN += 1.
+      WHEN 'FI'.  LV_CNT_FI  += 1.
+      WHEN 'SA'.  LV_CNT_SA  += 1.
+      WHEN 'CR'.  LV_CNT_CR  += 1.
+    ENDCASE.
+  ENDLOOP.
+
+  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 1 IP_VALUE = 'General Data' IP_STYLE = LO_STYLE_TEXT ).
+  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 2 IP_VALUE = LV_CNT_GEN     IP_STYLE = LO_STYLE_TEXT ).
+  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 3 IP_VALUE = 'Unfixed'      IP_STYLE = LO_STYLE_TEXT ).
+  LV_ROW += 1.
+
+  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 1 IP_VALUE = 'FI Data'      IP_STYLE = LO_STYLE_TEXT ).
+  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 2 IP_VALUE = LV_CNT_FI      IP_STYLE = LO_STYLE_TEXT ).
+  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 3 IP_VALUE = 'Unfixed'      IP_STYLE = LO_STYLE_TEXT ).
+  LV_ROW += 1.
+
+  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 1 IP_VALUE = 'Sales Area Data' IP_STYLE = LO_STYLE_TEXT ).
+  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 2 IP_VALUE = LV_CNT_SA         IP_STYLE = LO_STYLE_TEXT ).
+  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 3 IP_VALUE = 'Unfixed'         IP_STYLE = LO_STYLE_TEXT ).
+  LV_ROW += 3.
+
+  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 1 IP_VALUE = 'Credit Data' IP_STYLE = LO_STYLE_TEXT ).
+  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 2 IP_VALUE = LV_CNT_CR     IP_STYLE = LO_STYLE_TEXT ).
+  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 3 IP_VALUE = 'Unfixed'     IP_STYLE = LO_STYLE_TEXT ).
+  LV_ROW += 3.
+
+
+  "---------------------------------------------------------
+  " 3️. Chi tiết lỗi từng dòng
+  "---------------------------------------------------------
+  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 1 IP_VALUE = 'Request ID'  IP_STYLE = LO_STYLE_HDR ).
+  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 2 IP_VALUE = 'Table'       IP_STYLE = LO_STYLE_HDR ).
+  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 3 IP_VALUE = 'Field'       IP_STYLE = LO_STYLE_HDR ).
+  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 4 IP_VALUE = 'Message'     IP_STYLE = LO_STYLE_HDR ).
+  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 5 IP_VALUE = 'Status'      IP_STYLE = LO_STYLE_HDR ).
+  LV_ROW += 1.
+
+  LOOP AT IT_ERRS INTO LS_ERR.
+    LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 1 IP_VALUE = LS_ERR-REQ_ID     IP_STYLE = LO_STYLE_TEXT ).
+    LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 2 IP_VALUE = LS_ERR-TABLE_NAME IP_STYLE = LO_STYLE_TEXT ).
+    LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 3 IP_VALUE = LS_ERR-FIELD_NAME IP_STYLE = LO_STYLE_TEXT ).
+    LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 4 IP_VALUE = LS_ERR-ERROR_MSG  IP_STYLE = LO_STYLE_TEXT ).
+    LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 5 IP_VALUE = LS_ERR-STATUS     IP_STYLE = LO_STYLE_TEXT ).
+
+    " zebra lines
+    IF LV_ROW MOD 2 = 0.
+      DO 5 TIMES.
+        LO_WS->SET_CELL_STYLE( IP_ROW = LV_ROW IP_COLUMN = SY-INDEX IP_STYLE = LO_STYLE_ZEBRA ).
+      ENDDO.
+    ENDIF.
+
+    LV_ROW += 1.
+  ENDLOOP.
+
+  "---------------------------------------------------------
+  " 4️. Auto fit + freeze
+  "---------------------------------------------------------
+  DO 5 TIMES.
+    LO_WS->SET_COLUMN_WIDTH( IP_COLUMN = SY-INDEX IP_WIDTH_FIX = 30 ).
+  ENDDO.
+  LO_WS->FREEZE_PANES( IP_NUM_ROWS = 8 ).
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form add_error_sheet
+*&---------------------------------------------------------------------*
+FORM ADD_ERROR_SHEET USING IO_EXCEL TYPE REF TO ZCL_EXCEL
+                           IV_TITLE TYPE ZEXCEL_SHEET_TITLE
+                           IT_DATA  TYPE STANDARD TABLE
+                           IT_ERRS  TYPE TY_T_STG_ERR.
+
+  DATA: LO_WS          TYPE REF TO ZCL_EXCEL_WORKSHEET,
+        LO_STYLE_HDR   TYPE REF TO ZCL_EXCEL_STYLE,
+        LO_STYLE_ERR   TYPE REF TO ZCL_EXCEL_STYLE,
+        LO_STYLE_TITLE TYPE REF TO ZCL_EXCEL_STYLE,
+        LO_STYLE_NOTE  TYPE REF TO ZCL_EXCEL_STYLE,
+        LO_STYLE_ZEBRA TYPE REF TO ZCL_EXCEL_STYLE,
+        LO_COMMENT     TYPE REF TO ZCL_EXCEL_COMMENT,
+        LT_DDIC        TYPE STANDARD TABLE OF DFIES,
+        LS_DF          TYPE DFIES,
+        LS_ERR         TYPE ZCUST_BP_STG_ERR,
+        LV_COL         TYPE I VALUE 1,
+        LV_ROW         TYPE I VALUE 4,
+        LV_TABNAME     TYPE TABNAME.
+
+  CASE IV_TITLE.
+    WHEN 'GEN Errors'. LV_TABNAME = 'ZCUST_BP_STG_GEN'.
+    WHEN 'FI Errors'.  LV_TABNAME = 'ZCUST_BP_STG_FI'.
+    WHEN 'SA Errors'.  LV_TABNAME = 'ZCUST_BP_STG_SA'.
+    WHEN 'CR Errors'.  LV_TABNAME = 'ZCUST_BP_STG_CR'.
+    WHEN OTHERS. RETURN.
+  ENDCASE.
+
+  CREATE OBJECT LO_STYLE_HDR.
+  LO_STYLE_HDR->FONT->BOLD = ABAP_TRUE.
+  LO_STYLE_HDR->FILL->FILLTYPE = ZCL_EXCEL_STYLE_FILL=>C_FILL_SOLID.
+  LO_STYLE_HDR->FILL->FGCOLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>CREATE_NEW_ARGB(
+       IP_RED = '00' IP_GREEN = '70' IP_BLU = 'C0' ).
+  LO_STYLE_HDR->FONT->COLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>C_WHITE.
+  LO_STYLE_HDR->ALIGNMENT->HORIZONTAL = ZCL_EXCEL_STYLE_ALIGNMENT=>C_HORIZONTAL_CENTER.
+
+  LO_STYLE_ERR = IO_EXCEL->ADD_NEW_STYLE( ).
+  LO_STYLE_ERR->FILL->FILLTYPE = ZCL_EXCEL_STYLE_FILL=>C_FILL_SOLID.
+  LO_STYLE_ERR->FILL->FGCOLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>CREATE_NEW_ARGB(
+       IP_RED = 'FF' IP_GREEN = 'E4' IP_BLU = '7E' ).
+
+  LO_STYLE_TITLE = IO_EXCEL->ADD_NEW_STYLE( ).
+  LO_STYLE_TITLE->FONT->BOLD = ABAP_TRUE.
+  LO_STYLE_TITLE->FONT->SIZE = 14.
+  LO_STYLE_TITLE->FONT->COLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>C_WHITE.
+  LO_STYLE_TITLE->FILL->FILLTYPE = ZCL_EXCEL_STYLE_FILL=>C_FILL_SOLID.
+  LO_STYLE_TITLE->FILL->FGCOLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>CREATE_NEW_ARGB(
+       IP_RED = '00' IP_GREEN = '50' IP_BLU = '90' ).
+  LO_STYLE_TITLE->ALIGNMENT->HORIZONTAL = ZCL_EXCEL_STYLE_ALIGNMENT=>C_HORIZONTAL_CENTER.
+  LO_STYLE_TITLE->ALIGNMENT->VERTICAL   = ZCL_EXCEL_STYLE_ALIGNMENT=>C_VERTICAL_CENTER.
+
+  LO_STYLE_NOTE = IO_EXCEL->ADD_NEW_STYLE( ).
+  LO_STYLE_NOTE->FONT->ITALIC = ABAP_TRUE.
+  LO_STYLE_NOTE->FONT->SIZE   = 10.
+  LO_STYLE_NOTE->FILL->FILLTYPE = ZCL_EXCEL_STYLE_FILL=>C_FILL_SOLID.
+  LO_STYLE_NOTE->FILL->FGCOLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>CREATE_NEW_ARGB(
+       IP_RED = 'E6' IP_GREEN = 'E6' IP_BLU = 'E6' ).
+  LO_STYLE_NOTE->ALIGNMENT->HORIZONTAL = ZCL_EXCEL_STYLE_ALIGNMENT=>C_HORIZONTAL_CENTER.
+
+  LO_STYLE_ZEBRA = IO_EXCEL->ADD_NEW_STYLE( ).
+  LO_STYLE_ZEBRA->FILL->FILLTYPE = ZCL_EXCEL_STYLE_FILL=>C_FILL_SOLID.
+  LO_STYLE_ZEBRA->FILL->FGCOLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>CREATE_NEW_ARGB(
+       IP_RED = 'F9' IP_GREEN = 'F9' IP_BLU = 'F9' ).
+
+  LO_WS = IO_EXCEL->ADD_NEW_WORKSHEET( IP_TITLE = IV_TITLE ).
+
+  CALL FUNCTION 'DDIF_FIELDINFO_GET'
+    EXPORTING
+      TABNAME   = LV_TABNAME
+      ALL_TYPES = 'X'
+    TABLES
+      DFIES_TAB = LT_DDIC.
+
+  LOOP AT LT_DDIC INTO LS_DF.
+    IF LS_DF-FIELDNAME = 'MANDT'
+    OR LS_DF-FIELDNAME = 'STATUS'
+    OR LS_DF-FIELDNAME = 'CREATED_BY'
+    OR LS_DF-FIELDNAME = 'CREATED_AT'
+    OR LS_DF-FIELDNAME = 'CHANGED_BY'
+    OR LS_DF-FIELDNAME = 'CHANGED_AT'.
+      DELETE LT_DDIC INDEX SY-TABIX.
+    ENDIF.
+  ENDLOOP.
+
+  LO_WS->SET_MERGE( IP_ROW = 1 IP_ROW_TO = 1 IP_COLUMN_START = 1 IP_COLUMN_END = LINES( LT_DDIC ) ).
+  LO_WS->SET_CELL(
+    IP_ROW = 1 IP_COLUMN = 1
+    IP_VALUE = COND STRING( WHEN IV_TITLE = 'GEN Errors' THEN 'General Data Errors'
+                            WHEN IV_TITLE = 'FI Errors'  THEN 'FI Data Errors'
+                            WHEN IV_TITLE = 'SA Errors'  THEN 'Sales Area Errors'
+                            WHEN IV_TITLE = 'CR Errors'  THEN 'Credit Data Errors'
+                            ELSE IV_TITLE )
+    IP_STYLE = LO_STYLE_TITLE ).
+
+  LO_WS->SET_MERGE( IP_ROW = 2 IP_ROW_TO = 2 IP_COLUMN_START = 1 IP_COLUMN_END = LINES( LT_DDIC ) ).
+  LO_WS->SET_CELL(
+    IP_ROW = 2 IP_COLUMN = 1
+    IP_VALUE = '💡 Red cells indicate invalid values. Hover for details.'
+    IP_STYLE = LO_STYLE_NOTE ).
+
+  LO_WS->SET_ROW_HEIGHT( IP_ROW = 1 IP_HEIGHT_FIX = 25 ).
+  LO_WS->SET_ROW_HEIGHT( IP_ROW = 2 IP_HEIGHT_FIX = 20 ).
+
+  LV_COL = 1.
+  LOOP AT LT_DDIC INTO LS_DF.
+    LO_WS->SET_CELL(
+      IP_ROW     = 3
+      IP_COLUMN  = LV_COL
+      IP_VALUE   = LS_DF-FIELDNAME
+      IP_STYLE   = LO_STYLE_HDR ).
+    LO_WS->SET_COLUMN_WIDTH( IP_COLUMN = LV_COL IP_WIDTH_FIX = 22 ).
+    LV_COL = LV_COL + 1.
+  ENDLOOP.
+
+  LO_WS->SET_ROW_HEIGHT( IP_ROW = 3 IP_HEIGHT_FIX = 22 ).
+  LO_WS->FREEZE_PANES( IP_NUM_ROWS = 4 ).
+
+  LOOP AT IT_DATA ASSIGNING FIELD-SYMBOL(<ROW>).
+    LV_COL = 1.
+
+    LOOP AT LT_DDIC INTO LS_DF.
+      FIELD-SYMBOLS <VAL> TYPE ANY.
+      ASSIGN COMPONENT LS_DF-FIELDNAME OF STRUCTURE <ROW> TO <VAL>.
+      IF SY-SUBRC = 0.
+        LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = LV_COL IP_VALUE = <VAL> ).
+      ENDIF.
+
+      DATA(LV_REQID) = ''.
+      FIELD-SYMBOLS <REQID> TYPE ANY.
+      ASSIGN COMPONENT 'REQ_ID' OF STRUCTURE <ROW> TO <REQID>.
+      IF SY-SUBRC = 0 AND <REQID> IS ASSIGNED.
+        LV_REQID = <REQID>.
+      ENDIF.
+
+      READ TABLE IT_ERRS INTO LS_ERR
+           WITH KEY REQ_ID = LV_REQID
+                    FIELD_NAME = LS_DF-FIELDNAME.
+
+      IF SY-SUBRC = 0.
+        LO_WS->SET_CELL_STYLE(
+          IP_ROW    = LV_ROW
+          IP_COLUMN = LV_COL
+          IP_STYLE  = LO_STYLE_ERR ).
+
+        CREATE OBJECT LO_COMMENT.
+        LO_COMMENT->SET_TEXT(
+          IP_TEXT  = CONV STRING( LS_ERR-ERROR_MSG )
+          IP_REF   = ''
+          IP_LEFT_COLUMN = LV_COL
+          IP_TOP_ROW     = LV_ROW ).
+        LO_WS->ADD_COMMENT( IP_COMMENT = LO_COMMENT ).
+      ENDIF.
+
+      LV_COL = LV_COL + 1.
+    ENDLOOP.
+
+    IF LV_ROW MOD 2 = 0.
+      DO LINES( LT_DDIC ) TIMES.
+        LO_WS->SET_CELL_STYLE( IP_ROW = LV_ROW IP_COLUMN = SY-INDEX IP_STYLE = LO_STYLE_ZEBRA ).
+      ENDDO.
+    ENDIF.
+
+    LV_ROW = LV_ROW + 1.
+  ENDLOOP.
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form EVALUATE_CREDIT_SCORE
+*&---------------------------------------------------------------------*
+FORM EVALUATE_CREDIT_SCORE USING    IV_REQID     TYPE ZEFA25_REQ_ID
+                                    IV_SEGMENT   TYPE UKM_CREDIT_SGMNT
+                                    IV_RULE      TYPE UKM_LIMIT_RULE
+                                    IV_CHECK     TYPE UKM_CHECK_RULE
+                                    IV_CRED_GROUP  TYPE UKM_CRED_GROUP
+                           CHANGING CV_SCORE     TYPE UKM_OWN_RATING
+                                    CV_RISK_CL   TYPE UKM_RISK_CLASS
+                                    CV_VALID_TO  TYPE DATUM.
+
+  DATA: LO_FACADE    TYPE REF TO CL_UKM_FACADE,
+        LO_FACTORY   TYPE REF TO CL_UKM_BUPA_FACTORY,
+        LO_PARTNER   TYPE REF TO CL_UKM_BUSINESS_PARTNER,
+        LS_CMS       TYPE UKM_S_BP_CMS,
+        LT_RISK      TYPE TABLE OF UKM_RISK_CL,
+        LV_SCORE     TYPE UKM_OWN_RATING,
+        LV_FROM      TYPE DECFLOAT16,
+        LV_TO        TYPE DECFLOAT16,
+        LV_SCORE_NUM TYPE DECFLOAT16.
+
+  TRY.
+
+      LO_FACADE  = CL_UKM_FACADE=>CREATE( I_ACTIVITY = CL_UKM_CNST_EVENTING=>BP_MAINTENANCE ).
+      LO_FACTORY = LO_FACADE->GET_BUPA_FACTORY( ).
+      LO_PARTNER = LO_FACTORY->GET_BUSINESS_PARTNER( I_PARTNER = 'TEMP' ).
+
+      LS_CMS-LIMIT_RULE   = IV_RULE.
+      LS_CMS-CHECK_RULE   = IV_CHECK.
+      LS_CMS-CREDIT_GROUP = IV_CRED_GROUP.
+      LS_CMS-RISK_CLASS   = ''.
+      LS_CMS-OWN_RATING   = ''.
+
+      LO_PARTNER->SET_BP_CMS( EXPORTING IS_BP_CMS = LS_CMS ).
+
+      DATA(LO_CALC) = LO_FACADE->GET_CALCULATOR( ).
+      LO_PARTNER->EVALUATE_OWN_RATING( EXPORTING IO_CALCULATOR = LO_CALC ).
+      LO_PARTNER->GET_BP_CMS( IMPORTING ES_BP_CMS = LS_CMS ).
+
+      LV_SCORE = LS_CMS-OWN_RATING_CALC.
+      CV_SCORE = LV_SCORE.
+
+      LV_SCORE_NUM = LV_SCORE.
+      SELECT * FROM UKM_RISK_CL INTO TABLE @LT_RISK.
+
+      LOOP AT LT_RISK INTO DATA(LS_RISK).
+        LV_FROM = LS_RISK-SCORING_FROM.
+        LV_TO   = LS_RISK-SCORING_TO.
+        IF LV_SCORE_NUM BETWEEN LV_FROM AND LV_TO.
+          CV_RISK_CL = LS_RISK-RISK_CLASS.
+          EXIT.
+        ENDIF.
+      ENDLOOP.
+
+      IF CV_RISK_CL IS INITIAL.
+        ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
+          IV_REQID = IV_REQID IV_FIELD = 'RISK_CLASS'
+          IV_MSG   = |No Risk Class found for score { LV_SCORE }.| ).
+      ENDIF.
+
+      CV_VALID_TO = SY-DATUM + 365.
+
+    CATCH CX_ROOT INTO DATA(LX).
+      ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
+        IV_REQID = IV_REQID IV_FIELD = 'LIMIT_RULE'
+        IV_MSG   = |Credit scoring failed: { LX->GET_TEXT( ) }| ).
+  ENDTRY.
+ENDFORM.
+*--------------------------------------------------------------------*
+* FORM NORMALIZE_DATE_FIELD
+*--------------------------------------------------------------------*
+FORM normalize_date_field USING iv_field TYPE string
+                          CHANGING cs_line TYPE any.
+
+  FIELD-SYMBOLS <f_date> TYPE any.
+  DATA lv TYPE string.
+
+  ASSIGN COMPONENT iv_field OF STRUCTURE cs_line TO <f_date>.
+  IF sy-subrc <> 0 OR <f_date> IS INITIAL.
+    RETURN.
+  ENDIF.
+
+  lv = |{ <f_date> }|.
+  CONDENSE lv NO-GAPS.
+
+  "=== remove separators
+  REPLACE ALL OCCURRENCES OF '-' IN lv WITH ''.
+  REPLACE ALL OCCURRENCES OF '/' IN lv WITH ''.
+  REPLACE ALL OCCURRENCES OF '.' IN lv WITH ''.
+
+  "=== Excel serial number (<= 6 digits)
+  IF lv CO '0123456789' AND strlen( lv ) <= 6.
+    TRY.
+        DATA days TYPE i.
+        DATA base TYPE d VALUE '18991230'.
+        <f_date> = base + days.
+        RETURN.
+    CATCH cx_sy_conversion_no_date.
+    ENDTRY.
+  ENDIF.
+
+  "=== 8 digits: auto detect
+  IF strlen( lv ) = 8 AND lv CO '0123456789'.
+
+    DATA(year)  = lv(4).
+    DATA(month) = lv+4(2).
+    DATA(day)   = lv+6(2).
+
+    "Case 1: YYYYMMDD
+    IF year BETWEEN '1900' AND '2099'
+       AND month BETWEEN '01' AND '12'
+       AND day BETWEEN '01' AND '31'.
+      <f_date> = lv.
+      RETURN.
+    ENDIF.
+
+    DATA(d) = lv(2).
+    DATA(m) = lv+2(2).
+    DATA(y) = lv+4(4).
+
+    IF d BETWEEN '01' AND '31'
+       AND m BETWEEN '01' AND '12'
+       AND y BETWEEN '1900' AND '2099'.
+      <f_date> = y && m && d.
+      RETURN.
+    ENDIF.
+
+  ENDIF.
+
+  IF strlen( lv ) = 6.
+    <f_date> = '20' && lv+4(2) && lv+2(2) && lv(2).
+    RETURN.
+  ENDIF.
+
+  CLEAR <f_date>.
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form log_validation_errors
 *&---------------------------------------------------------------------*
 FORM LOG_VALIDATION_ERRORS USING IV_TABLE TYPE CHAR10.
 
@@ -1567,6 +1866,128 @@ FORM LOG_VALIDATION_ERRORS USING IV_TABLE TYPE CHAR10.
   COMMIT WORK AND WAIT.
 
 ENDFORM.
+*---------------------------------------------------------------------*
+* FORM CHECK_SINGLE_ROW
+*---------------------------------------------------------------------*
+* Trả về TRUE nếu user chọn đúng 1 dòng.
+* Tự popup lỗi / popup ok cho row này.
+*---------------------------------------------------------------------*
+FORM check_single_row USING iv_type TYPE c
+                      CHANGING cv_has_selection TYPE abap_bool.
+
+  cv_has_selection = abap_false.
+
+  DATA lt_index TYPE lvc_t_row.
+  DATA ls_index TYPE lvc_s_row.
+  DATA lv_lines TYPE i.
+
+  "--------------------------------------
+  " 1) Get selected rows from right ALV
+  "--------------------------------------
+  CASE iv_type.
+    WHEN 'GEN'.
+      IF go_alv_gen IS BOUND.
+        go_alv_gen->get_selected_rows( IMPORTING et_index_rows = lt_index ).
+      ENDIF.
+
+    WHEN 'FI'.
+      IF go_alv_fi IS BOUND.
+        go_alv_fi->get_selected_rows( IMPORTING et_index_rows = lt_index ).
+      ENDIF.
+
+    WHEN 'SA'.
+      IF go_alv_sa IS BOUND.
+        go_alv_sa->get_selected_rows( IMPORTING et_index_rows = lt_index ).
+      ENDIF.
+
+    WHEN 'CR'.
+      IF go_alv_cr IS BOUND.
+        go_alv_cr->get_selected_rows( IMPORTING et_index_rows = lt_index ).
+      ENDIF.
+  ENDCASE.
+
+  DESCRIBE TABLE lt_index LINES lv_lines.
+
+  "--------------------------------------
+  " Không chọn dòng → validate all
+  "--------------------------------------
+  IF lv_lines = 0.
+    RETURN.   "cv_has_selection = false
+  ENDIF.
+
+  "--------------------------------------
+  " Chọn nhiều dòng → báo lỗi + STOP
+  "--------------------------------------
+  IF lv_lines > 1.
+    PERFORM popup_info USING 'Validate Row'
+                              'Please select only one row.'.
+    cv_has_selection = abap_true. " Đã xử lý, không chạy validate all nữa
+    RETURN.
+  ENDIF.
+
+  "--------------------------------------
+  " 2) Selected row index
+  "--------------------------------------
+  READ TABLE lt_index INTO ls_index INDEX 1.
+  DATA(lv_idx) = ls_index-index.
+
+  "--------------------------------------
+  " 3) Read correct ALV row → get REQ_ID
+  "--------------------------------------
+  DATA lv_reqid TYPE zefa25_req_id.
+
+  CASE iv_type.
+    WHEN 'GEN'.
+      READ TABLE gt_gen_alv INTO DATA(ls_gen) INDEX lv_idx.
+      IF sy-subrc = 0. lv_reqid = ls_gen-req_id. ENDIF.
+
+    WHEN 'FI'.
+      READ TABLE gt_fi_alv INTO DATA(ls_fi) INDEX lv_idx.
+      IF sy-subrc = 0. lv_reqid = ls_fi-req_id. ENDIF.
+
+    WHEN 'SA'.
+      READ TABLE gt_sa_alv INTO DATA(ls_sa) INDEX lv_idx.
+      IF sy-subrc = 0. lv_reqid = ls_sa-req_id. ENDIF.
+
+    WHEN 'CR'.
+      READ TABLE gt_cr_alv INTO DATA(ls_cr) INDEX lv_idx.
+      IF sy-subrc = 0. lv_reqid = ls_cr-req_id. ENDIF.
+  ENDCASE.
+
+  IF lv_reqid IS INITIAL.
+    PERFORM popup_info USING 'Validate Row'
+                              'Unable to read selected row.'.
+    cv_has_selection = abap_true.
+    RETURN.
+  ENDIF.
+
+  gv_row_mode = abap_true.
+  PERFORM validate_field USING iv_type.
+  PERFORM save_work USING iv_type.
+  gv_row_mode = abap_false.
+  "--------------------------------------
+  " 4) Get ALL errors, filter by reqid
+  "--------------------------------------
+  DATA lt_err TYPE zcl_fa25sap07_validator=>ty_error_tab.
+  lt_err = zcl_fa25sap07_validator=>get_errors( ).
+
+  DELETE lt_err WHERE reqid <> lv_reqid.
+
+  "--------------------------------------
+  " 5) Show popup result (OK or error list)
+  "--------------------------------------
+  IF lt_err IS INITIAL.
+    PERFORM popup_info USING 'Validate Row'
+                              'This REQ_ID is READY to submit.'.
+  ELSE.
+    PERFORM popup_validation_errors USING iv_type lt_err.
+  ENDIF.
+
+  " ĐÁNH DẤU ĐÃ VALIDATE 1 ROW → KHÔNG VALIDATE ALL
+  cv_has_selection = abap_true.
+
+ENDFORM.
+*-----------------------------------------------------------------------SINGLE REQUEST-----------------------------------------------------------------------
 *&---------------------------------------------------------------------*
 *& Form CHECK_COMPANY_CODE
 *&---------------------------------------------------------------------*
@@ -1595,7 +2016,7 @@ FORM CHECK_VALID_DATE .
 
   IF GV_DATE_LOW > GV_DATE_HIGH.
     SET CURSOR FIELD 'GV_DATE_HIGH'.
-    MESSAGE: |Invalid search period| TYPE 'E'.
+    MESSAGE E035(ZCRP_MSG).
 
   ENDIF.
 ENDFORM.
@@ -1631,11 +2052,9 @@ FORM CHECK_USER .
       INTO GV_CREATE_BY
       WHERE BNAME = GV_CREATE_BY.
 
-    IF SY-SUBRC = 0.
-      WRITE: / 'User exists in system.'.
-    ELSE.
+    IF SY-SUBRC <> 0.
       SET CURSOR FIELD 'GV_CREATE_BY'.
-      MESSAGE 'User not found in system' TYPE 'E'.
+      MESSAGE E036(ZCRP_MSG).
     ENDIF.
   ENDIF.
 ENDFORM.
@@ -1724,6 +2143,11 @@ FORM VALID_COMPANY_CODE .
   ENDIF.
 
   IF GS_FI-AKONT IS NOT INITIAL.
+    CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT'
+      EXPORTING
+        INPUT         = GS_FI-AKONT
+      IMPORTING
+        OUTPUT        = GS_FI-AKONT.
     SELECT SINGLE SAKNR
     FROM SKB1
     INTO @DATA(LV_AKONT)
@@ -1813,7 +2237,7 @@ FORM GET_COUNTRY .
 *  ENDIF.
 *
   SELECT  DISTINCT
-        A~TALND,
+        A~TALND AS ALAND,
         B~LANDX,
         A~TATYP,
         C~VTEXT
@@ -1849,13 +2273,13 @@ FORM SET_LANGU_DROPDOWN .
 
   CALL FUNCTION 'VRM_SET_VALUES'
     EXPORTING
-      ID              = 'GS_BP-LANGU'
+      ID              = 'GS_LANGUA'
       VALUES          = LT_dynp_values
     EXCEPTIONS
       ID_ILLEGAL_NAME = 1
       OTHERS          = 2.
   IF SY-SUBRC = 0.
-    READ TABLE GT_LANGU INTO GS_LANGU WITH KEY LAISO = GS_BP-LANGU.
+    READ TABLE GT_LANGU INTO GS_LANGU WITH KEY LAISO = GS_LANGUA.
     IF SY-SUBRC = 0.
       GS_GEN-LANGU = GS_LANGU-SPRAS.
     ENDIF.
@@ -1875,324 +2299,6 @@ FORM GET_LANGU_DATA .
     INTO TABLE @GT_LANGU.
 
   SORT GT_LANGU BY SPTXT.
-ENDFORM.
-*&---------------------------------------------------------------------*
-*& Form add_summary_sheet
-*&---------------------------------------------------------------------*
-FORM ADD_SUMMARY_SHEET USING IO_EXCEL TYPE REF TO ZCL_EXCEL
-                             IT_ERRS  TYPE TY_T_STG_ERR.
-
-  DATA: LO_WS          TYPE REF TO ZCL_EXCEL_WORKSHEET,
-        LO_STYLE_TITLE TYPE REF TO ZCL_EXCEL_STYLE,
-        LO_STYLE_HDR   TYPE REF TO ZCL_EXCEL_STYLE,
-        LO_STYLE_ZEBRA TYPE REF TO ZCL_EXCEL_STYLE,
-        LO_STYLE_TEXT  TYPE REF TO ZCL_EXCEL_STYLE,
-        LV_ROW         TYPE I VALUE 1,
-        LV_COL         TYPE I VALUE 1,
-        LV_CNT_GEN     TYPE I,
-        LV_CNT_FI      TYPE I,
-        LV_CNT_SA      TYPE I,
-        LV_CNT_CR      TYPE I.
-
-  LO_WS = IO_EXCEL->ADD_NEW_WORKSHEET( IP_TITLE = 'SUMMARY' ).
-
-  "---------------------------------------------------------
-  " Style definitions
-  "---------------------------------------------------------
-  LO_STYLE_TITLE = IO_EXCEL->ADD_NEW_STYLE( ).
-  LO_STYLE_TITLE->FONT->BOLD = ABAP_TRUE.
-  LO_STYLE_TITLE->FONT->SIZE = 14.
-  LO_STYLE_TITLE->FONT->COLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>C_WHITE.
-  LO_STYLE_TITLE->FILL->FILLTYPE = ZCL_EXCEL_STYLE_FILL=>C_FILL_SOLID.
-  LO_STYLE_TITLE->FILL->FGCOLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>CREATE_NEW_ARGB(
-        IP_RED = '00' IP_GREEN = '50' IP_BLU = '90' ).
-  LO_STYLE_TITLE->ALIGNMENT->HORIZONTAL = ZCL_EXCEL_STYLE_ALIGNMENT=>C_HORIZONTAL_CENTER.
-
-  LO_STYLE_HDR = IO_EXCEL->ADD_NEW_STYLE( ).
-  LO_STYLE_HDR->FONT->BOLD = ABAP_TRUE.
-  LO_STYLE_HDR->FILL->FILLTYPE = ZCL_EXCEL_STYLE_FILL=>C_FILL_SOLID.
-  LO_STYLE_HDR->FILL->FGCOLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>CREATE_NEW_ARGB(
-        IP_RED = '00' IP_GREEN = '70' IP_BLU = 'C0' ).
-  LO_STYLE_HDR->FONT->COLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>C_WHITE.
-
-  LO_STYLE_ZEBRA = IO_EXCEL->ADD_NEW_STYLE( ).
-  LO_STYLE_ZEBRA->FILL->FILLTYPE = ZCL_EXCEL_STYLE_FILL=>C_FILL_SOLID.
-  LO_STYLE_ZEBRA->FILL->FGCOLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>CREATE_NEW_ARGB(
-        IP_RED = 'F9' IP_GREEN = 'F9' IP_BLU = 'F9' ).
-
-  LO_STYLE_TEXT = IO_EXCEL->ADD_NEW_STYLE( ).
-  LO_STYLE_TEXT->ALIGNMENT->VERTICAL = ZCL_EXCEL_STYLE_ALIGNMENT=>C_VERTICAL_TOP.
-  LO_STYLE_TEXT->ALIGNMENT->WRAPTEXT = ABAP_TRUE.
-
-  "---------------------------------------------------------
-  " 1️⃣ Title
-  "---------------------------------------------------------
-  LO_WS->SET_MERGE( IP_ROW = LV_ROW IP_ROW_TO = LV_ROW IP_COLUMN_START = 1 IP_COLUMN_END = 5 ).
-  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 1 IP_VALUE = 'Error Summary' IP_STYLE = LO_STYLE_TITLE ).
-  LV_ROW = LV_ROW + 2.
-
-  "---------------------------------------------------------
-  " 2️⃣ Tổng quan
-  "---------------------------------------------------------
-  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 1 IP_VALUE = 'Section'     IP_STYLE = LO_STYLE_HDR ).
-  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 2 IP_VALUE = 'Error Count' IP_STYLE = LO_STYLE_HDR ).
-  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 3 IP_VALUE = 'Status'      IP_STYLE = LO_STYLE_HDR ).
-  LV_ROW += 1.
-
-  LOOP AT IT_ERRS INTO DATA(LS_ERR).
-    CASE LS_ERR-TABLE_NAME.
-      WHEN 'GEN'. LV_CNT_GEN += 1.
-      WHEN 'FI'.  LV_CNT_FI  += 1.
-      WHEN 'SA'.  LV_CNT_SA  += 1.
-      WHEN 'CR'.  LV_CNT_CR  += 1.
-    ENDCASE.
-  ENDLOOP.
-
-  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 1 IP_VALUE = 'General Data' IP_STYLE = LO_STYLE_TEXT ).
-  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 2 IP_VALUE = LV_CNT_GEN     IP_STYLE = LO_STYLE_TEXT ).
-  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 3 IP_VALUE = 'Unfixed'      IP_STYLE = LO_STYLE_TEXT ).
-  LV_ROW += 1.
-
-  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 1 IP_VALUE = 'FI Data'      IP_STYLE = LO_STYLE_TEXT ).
-  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 2 IP_VALUE = LV_CNT_FI      IP_STYLE = LO_STYLE_TEXT ).
-  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 3 IP_VALUE = 'Unfixed'      IP_STYLE = LO_STYLE_TEXT ).
-  LV_ROW += 1.
-
-  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 1 IP_VALUE = 'Sales Area Data' IP_STYLE = LO_STYLE_TEXT ).
-  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 2 IP_VALUE = LV_CNT_SA         IP_STYLE = LO_STYLE_TEXT ).
-  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 3 IP_VALUE = 'Unfixed'         IP_STYLE = LO_STYLE_TEXT ).
-  LV_ROW += 3.
-
-  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 1 IP_VALUE = 'Credit Data' IP_STYLE = LO_STYLE_TEXT ).
-  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 2 IP_VALUE = LV_CNT_CR     IP_STYLE = LO_STYLE_TEXT ).
-  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 3 IP_VALUE = 'Unfixed'     IP_STYLE = LO_STYLE_TEXT ).
-  LV_ROW += 3.
-
-
-  "---------------------------------------------------------
-  " 3️⃣ Chi tiết lỗi từng dòng
-  "---------------------------------------------------------
-  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 1 IP_VALUE = 'Request ID'  IP_STYLE = LO_STYLE_HDR ).
-  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 2 IP_VALUE = 'Table'       IP_STYLE = LO_STYLE_HDR ).
-  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 3 IP_VALUE = 'Field'       IP_STYLE = LO_STYLE_HDR ).
-  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 4 IP_VALUE = 'Message'     IP_STYLE = LO_STYLE_HDR ).
-  LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 5 IP_VALUE = 'Status'      IP_STYLE = LO_STYLE_HDR ).
-  LV_ROW += 1.
-
-  LOOP AT IT_ERRS INTO LS_ERR.
-    LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 1 IP_VALUE = LS_ERR-REQ_ID     IP_STYLE = LO_STYLE_TEXT ).
-    LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 2 IP_VALUE = LS_ERR-TABLE_NAME IP_STYLE = LO_STYLE_TEXT ).
-    LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 3 IP_VALUE = LS_ERR-FIELD_NAME IP_STYLE = LO_STYLE_TEXT ).
-    LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 4 IP_VALUE = LS_ERR-ERROR_MSG  IP_STYLE = LO_STYLE_TEXT ).
-    LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = 5 IP_VALUE = LS_ERR-STATUS     IP_STYLE = LO_STYLE_TEXT ).
-
-    " zebra lines
-    IF LV_ROW MOD 2 = 0.
-      DO 5 TIMES.
-        LO_WS->SET_CELL_STYLE( IP_ROW = LV_ROW IP_COLUMN = SY-INDEX IP_STYLE = LO_STYLE_ZEBRA ).
-      ENDDO.
-    ENDIF.
-
-    LV_ROW += 1.
-  ENDLOOP.
-
-  "---------------------------------------------------------
-  " 4️⃣ Auto fit + freeze
-  "---------------------------------------------------------
-  DO 5 TIMES.
-    LO_WS->SET_COLUMN_WIDTH( IP_COLUMN = SY-INDEX IP_WIDTH_FIX = 30 ).
-  ENDDO.
-  LO_WS->FREEZE_PANES( IP_NUM_ROWS = 8 ).
-
-ENDFORM.
-*&---------------------------------------------------------------------*
-*& Form add_error_sheet (designed like template)
-*&---------------------------------------------------------------------*
-FORM ADD_ERROR_SHEET USING IO_EXCEL TYPE REF TO ZCL_EXCEL
-                           IV_TITLE TYPE ZEXCEL_SHEET_TITLE
-                           IT_DATA  TYPE STANDARD TABLE
-                           IT_ERRS  TYPE TY_T_STG_ERR.
-
-  DATA: LO_WS          TYPE REF TO ZCL_EXCEL_WORKSHEET,
-        LO_STYLE_HDR   TYPE REF TO ZCL_EXCEL_STYLE,
-        LO_STYLE_ERR   TYPE REF TO ZCL_EXCEL_STYLE,
-        LO_STYLE_TITLE TYPE REF TO ZCL_EXCEL_STYLE,
-        LO_STYLE_NOTE  TYPE REF TO ZCL_EXCEL_STYLE,
-        LO_STYLE_ZEBRA TYPE REF TO ZCL_EXCEL_STYLE,
-        LO_COMMENT     TYPE REF TO ZCL_EXCEL_COMMENT,
-        LT_DDIC        TYPE STANDARD TABLE OF DFIES,
-        LS_DF          TYPE DFIES,
-        LS_ERR         TYPE ZCUST_BP_STG_ERR,
-        LV_COL         TYPE I VALUE 1,
-        LV_ROW         TYPE I VALUE 4,
-        LV_TABNAME     TYPE TABNAME.
-
-  "---------------------------------------------------------
-  " 1️⃣ Xác định bảng tương ứng
-  "---------------------------------------------------------
-  CASE IV_TITLE.
-    WHEN 'GEN Errors'. LV_TABNAME = 'ZCUST_BP_STG_GEN'.
-    WHEN 'FI Errors'.  LV_TABNAME = 'ZCUST_BP_STG_FI'.
-    WHEN 'SA Errors'.  LV_TABNAME = 'ZCUST_BP_STG_SA'.
-    WHEN 'CR Errors'.  LV_TABNAME = 'ZCUST_BP_STG_CR'.
-    WHEN OTHERS. RETURN.
-  ENDCASE.
-
-  "---------------------------------------------------------
-  " 2️⃣ Style
-  "---------------------------------------------------------
-  CREATE OBJECT LO_STYLE_HDR.
-  LO_STYLE_HDR->FONT->BOLD = ABAP_TRUE.
-  LO_STYLE_HDR->FILL->FILLTYPE = ZCL_EXCEL_STYLE_FILL=>C_FILL_SOLID.
-  LO_STYLE_HDR->FILL->FGCOLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>CREATE_NEW_ARGB(
-       IP_RED = '00' IP_GREEN = '70' IP_BLU = 'C0' ).
-  LO_STYLE_HDR->FONT->COLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>C_WHITE.
-  LO_STYLE_HDR->ALIGNMENT->HORIZONTAL = ZCL_EXCEL_STYLE_ALIGNMENT=>C_HORIZONTAL_CENTER.
-
-  LO_STYLE_ERR = IO_EXCEL->ADD_NEW_STYLE( ).
-  LO_STYLE_ERR->FILL->FILLTYPE = ZCL_EXCEL_STYLE_FILL=>C_FILL_SOLID.
-  LO_STYLE_ERR->FILL->FGCOLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>CREATE_NEW_ARGB(
-       IP_RED = 'FF' IP_GREEN = 'E4' IP_BLU = '7E' ).
-
-  LO_STYLE_TITLE = IO_EXCEL->ADD_NEW_STYLE( ).
-  LO_STYLE_TITLE->FONT->BOLD = ABAP_TRUE.
-  LO_STYLE_TITLE->FONT->SIZE = 14.
-  LO_STYLE_TITLE->FONT->COLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>C_WHITE.
-  LO_STYLE_TITLE->FILL->FILLTYPE = ZCL_EXCEL_STYLE_FILL=>C_FILL_SOLID.
-  LO_STYLE_TITLE->FILL->FGCOLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>CREATE_NEW_ARGB(
-       IP_RED = '00' IP_GREEN = '50' IP_BLU = '90' ).
-  LO_STYLE_TITLE->ALIGNMENT->HORIZONTAL = ZCL_EXCEL_STYLE_ALIGNMENT=>C_HORIZONTAL_CENTER.
-  LO_STYLE_TITLE->ALIGNMENT->VERTICAL   = ZCL_EXCEL_STYLE_ALIGNMENT=>C_VERTICAL_CENTER.
-
-  LO_STYLE_NOTE = IO_EXCEL->ADD_NEW_STYLE( ).
-  LO_STYLE_NOTE->FONT->ITALIC = ABAP_TRUE.
-  LO_STYLE_NOTE->FONT->SIZE   = 10.
-  LO_STYLE_NOTE->FILL->FILLTYPE = ZCL_EXCEL_STYLE_FILL=>C_FILL_SOLID.
-  LO_STYLE_NOTE->FILL->FGCOLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>CREATE_NEW_ARGB(
-       IP_RED = 'E6' IP_GREEN = 'E6' IP_BLU = 'E6' ).
-  LO_STYLE_NOTE->ALIGNMENT->HORIZONTAL = ZCL_EXCEL_STYLE_ALIGNMENT=>C_HORIZONTAL_CENTER.
-
-  LO_STYLE_ZEBRA = IO_EXCEL->ADD_NEW_STYLE( ).
-  LO_STYLE_ZEBRA->FILL->FILLTYPE = ZCL_EXCEL_STYLE_FILL=>C_FILL_SOLID.
-  LO_STYLE_ZEBRA->FILL->FGCOLOR-RGB = ZCL_EXCEL_STYLE_COLOR=>CREATE_NEW_ARGB(
-       IP_RED = 'F9' IP_GREEN = 'F9' IP_BLU = 'F9' ).
-
-  "---------------------------------------------------------
-  " 3️⃣ Tạo worksheet + đọc DDIC
-  "---------------------------------------------------------
-  LO_WS = IO_EXCEL->ADD_NEW_WORKSHEET( IP_TITLE = IV_TITLE ).
-
-  CALL FUNCTION 'DDIF_FIELDINFO_GET'
-    EXPORTING
-      TABNAME   = LV_TABNAME
-      ALL_TYPES = 'X'
-    TABLES
-      DFIES_TAB = LT_DDIC.
-
-  LOOP AT LT_DDIC INTO LS_DF.
-    IF LS_DF-FIELDNAME = 'MANDT'
-    OR LS_DF-FIELDNAME = 'STATUS'
-    OR LS_DF-FIELDNAME = 'CREATED_BY'
-    OR LS_DF-FIELDNAME = 'CREATED_AT'
-    OR LS_DF-FIELDNAME = 'CHANGED_BY'
-    OR LS_DF-FIELDNAME = 'CHANGED_AT'.
-      DELETE LT_DDIC INDEX SY-TABIX.
-    ENDIF.
-  ENDLOOP.
-
-
-  "---------------------------------------------------------
-  " 4️⃣ Title + Note
-  "---------------------------------------------------------
-  LO_WS->SET_MERGE( IP_ROW = 1 IP_ROW_TO = 1 IP_COLUMN_START = 1 IP_COLUMN_END = LINES( LT_DDIC ) ).
-  LO_WS->SET_CELL(
-    IP_ROW = 1 IP_COLUMN = 1
-    IP_VALUE = COND STRING( WHEN IV_TITLE = 'GEN Errors' THEN 'General Data Errors'
-                            WHEN IV_TITLE = 'FI Errors'  THEN 'FI Data Errors'
-                            WHEN IV_TITLE = 'SA Errors'  THEN 'Sales Area Errors'
-                            WHEN IV_TITLE = 'CR Errors'  THEN 'Credit Data Errors'
-                            ELSE IV_TITLE )
-    IP_STYLE = LO_STYLE_TITLE ).
-
-  LO_WS->SET_MERGE( IP_ROW = 2 IP_ROW_TO = 2 IP_COLUMN_START = 1 IP_COLUMN_END = LINES( LT_DDIC ) ).
-  LO_WS->SET_CELL(
-    IP_ROW = 2 IP_COLUMN = 1
-    IP_VALUE = '💡 Red cells indicate invalid values. Hover for details.'
-    IP_STYLE = LO_STYLE_NOTE ).
-
-  LO_WS->SET_ROW_HEIGHT( IP_ROW = 1 IP_HEIGHT_FIX = 25 ).
-  LO_WS->SET_ROW_HEIGHT( IP_ROW = 2 IP_HEIGHT_FIX = 20 ).
-
-  "---------------------------------------------------------
-  " 5️⃣ Header dòng 3
-  "---------------------------------------------------------
-  LV_COL = 1.
-  LOOP AT LT_DDIC INTO LS_DF.
-    LO_WS->SET_CELL(
-      IP_ROW     = 3
-      IP_COLUMN  = LV_COL
-      IP_VALUE   = LS_DF-FIELDNAME
-      IP_STYLE   = LO_STYLE_HDR ).
-    LO_WS->SET_COLUMN_WIDTH( IP_COLUMN = LV_COL IP_WIDTH_FIX = 22 ).
-    LV_COL = LV_COL + 1.
-  ENDLOOP.
-
-  LO_WS->SET_ROW_HEIGHT( IP_ROW = 3 IP_HEIGHT_FIX = 22 ).
-  LO_WS->FREEZE_PANES( IP_NUM_ROWS = 4 ).
-
-  "---------------------------------------------------------
-  " 6️⃣ Ghi dữ liệu + highlight lỗi
-  "---------------------------------------------------------
-  LOOP AT IT_DATA ASSIGNING FIELD-SYMBOL(<ROW>).
-    LV_COL = 1.
-
-    LOOP AT LT_DDIC INTO LS_DF.
-      FIELD-SYMBOLS <VAL> TYPE ANY.
-      ASSIGN COMPONENT LS_DF-FIELDNAME OF STRUCTURE <ROW> TO <VAL>.
-      IF SY-SUBRC = 0.
-        LO_WS->SET_CELL( IP_ROW = LV_ROW IP_COLUMN = LV_COL IP_VALUE = <VAL> ).
-      ENDIF.
-
-      " --- Lấy REQ_ID để check lỗi ---
-      DATA(LV_REQID) = ''.
-      FIELD-SYMBOLS <REQID> TYPE ANY.
-      ASSIGN COMPONENT 'REQ_ID' OF STRUCTURE <ROW> TO <REQID>.
-      IF SY-SUBRC = 0 AND <REQID> IS ASSIGNED.
-        LV_REQID = <REQID>.
-      ENDIF.
-
-      READ TABLE IT_ERRS INTO LS_ERR
-           WITH KEY REQ_ID = LV_REQID
-                    FIELD_NAME = LS_DF-FIELDNAME.
-
-      IF SY-SUBRC = 0.
-        LO_WS->SET_CELL_STYLE(
-          IP_ROW    = LV_ROW
-          IP_COLUMN = LV_COL
-          IP_STYLE  = LO_STYLE_ERR ).
-
-        CREATE OBJECT LO_COMMENT.
-        LO_COMMENT->SET_TEXT(
-          IP_TEXT  = CONV STRING( LS_ERR-ERROR_MSG )
-          IP_REF   = ''
-          IP_LEFT_COLUMN = LV_COL
-          IP_TOP_ROW     = LV_ROW ).
-        LO_WS->ADD_COMMENT( IP_COMMENT = LO_COMMENT ).
-      ENDIF.
-
-      LV_COL = LV_COL + 1.
-    ENDLOOP.
-
-    " Zebra pattern cho dòng chẵn
-    IF LV_ROW MOD 2 = 0.
-      DO LINES( LT_DDIC ) TIMES.
-        LO_WS->SET_CELL_STYLE( IP_ROW = LV_ROW IP_COLUMN = SY-INDEX IP_STYLE = LO_STYLE_ZEBRA ).
-      ENDDO.
-    ENDIF.
-
-    LV_ROW = LV_ROW + 1.
-  ENDLOOP.
-
 ENDFORM.
 *--------------------------------------------------------------------*
 * FORM get_aland_from_vwerk
@@ -2254,7 +2360,7 @@ FORM F4_COUNTRY .
   SORT LT_LAND1 BY LANDX.
 
   IF SY-SUBRC <> 0.
-    MESSAGE 'Not found data' TYPE 'I'.
+    MESSAGE S037(ZCRP_MSG) DISPLAY LIKE 'E'.
     EXIT.
   ENDIF.
 
@@ -2266,9 +2372,9 @@ FORM F4_COUNTRY .
       DYNPROFIELD = 'GS_GEN-COUNTRY'
       VALUE_ORG   = 'S'
     TABLES
-      VALUE_TAB   = LT_LAND1
-    EXCEPTIONS
-      OTHERS      = 1.
+      VALUE_TAB   = LT_LAND1.
+*    EXCEPTIONS
+*      OTHERS      = 1.
 ENDFORM.
 *&---------------------------------------------------------------------*
 *& Form F4_REGION
@@ -2348,26 +2454,26 @@ FORM VALIDATE_SCREEN_301 .
   DATA: LS_INPUT TYPE SX_ADDRESS.
   DATA: LV_DOMAIN TYPE SX_ADDR.
 
-  FIND REGEX '[^A-Za-zÀ-ỹ\s]' IN GV_GEN-NAME1 MATCH COUNT LV_INVALID.
+  FIND REGEX '[^A-Za-zÀ-ỹ\s]' IN GV_NAME1 MATCH COUNT LV_INVALID.
 
   IF LV_INVALID > 0.
-    SET CURSOR FIELD 'GV_GEN-NAME1'.
+    SET CURSOR FIELD 'GV_NAME1'.
     MESSAGE E005(ZCRP_MSG).
   ENDIF.
 
-  FIND REGEX '[^A-Za-zÀ-ỹ\s]' IN GV_GEN-NAME2 MATCH COUNT LV_INVALID.
+  FIND REGEX '[^A-Za-zÀ-ỹ\s]' IN GV_NAME2 MATCH COUNT LV_INVALID.
 
   IF LV_INVALID > 0.
-    SET CURSOR FIELD 'GV_GEN-NAME2'.
+    SET CURSOR FIELD 'GV_NAME2'.
     MESSAGE E006(ZCRP_MSG).
   ENDIF.
 
-  FIND REGEX '[^A-Za-zÀ-ỹ\s]' IN GS_GEN-CITY2 MATCH COUNT LV_INVALID.
-
-  IF LV_INVALID > 0.
-    SET CURSOR FIELD 'GS_GEN-CITY2'.
-    MESSAGE E007(ZCRP_MSG).
-  ENDIF.
+*  FIND REGEX '[^A-Za-zÀ-ỹ\s]' IN GS_GEN-CITY2 MATCH COUNT LV_INVALID.
+*
+*  IF LV_INVALID > 0.
+*    SET CURSOR FIELD 'GS_GEN-CITY2'.
+*    MESSAGE E007(ZCRP_MSG).
+*  ENDIF.
 
   FIND REGEX '[^A-Za-zÀ-ỹ\s]' IN GS_GEN-CITY1 MATCH COUNT LV_INVALID.
 
@@ -2387,29 +2493,36 @@ FORM VALIDATE_SCREEN_301 .
     ENDIF.
   ENDIF.
 
+  IF GS_GEN-TEL_NUMBER IS NOT INITIAL.
+    FIND REGEX '[^0-9+\-\s()]' IN GS_GEN-TEL_NUMBER MATCH COUNT LV_INVALID.
+   IF LV_INVALID > 0.
+    SET CURSOR FIELD 'GS_GEN-TEL_NUMBER'.
+    MESSAGE E010(ZCRP_MSG).
+   ENDIF.
+  ENDIF.
 
-*  FIND REGEX '[^0-9+\-\s()]*' IN GS_GEN-TEL_NUMBER MATCH COUNT LV_INVALID.
-*  IF LV_INVALID > 0.
-*    SET CURSOR FIELD 'GS_GEN-TEL_NUMBER'.
-*    MESSAGE E010(ZCRP_MSG).
-*  ENDIF.
-*
-*  FIND REGEX '[^0-9+\-\s()]*' IN GS_GEN-MOB_NUMBER MATCH COUNT LV_INVALID.
-*  IF LV_INVALID > 0.
-*    SET CURSOR FIELD 'GS_GEN-MOB_NUMBER'.
-*    MESSAGE E011(ZCRP_MSG).
-*  ENDIF.
-*
-*  FIND REGEX '[^0-9+\-\s()]*' IN GS_GEN-FAX_NUMBER MATCH COUNT LV_INVALID.
-*  IF LV_INVALID > 0.
-*    SET CURSOR FIELD 'GS_GEN-FAX_NUMBER'.
-*    MESSAGE E012(ZCRP_MSG).
-*  ENDIF.
+  IF GS_GEN-MOB_NUMBER IS NOT INITIAL.
+    FIND REGEX '[^0-9+\-\s()]' IN GS_GEN-MOB_NUMBER MATCH COUNT LV_INVALID.
+    IF LV_INVALID > 0.
+      SET CURSOR FIELD 'GS_GEN-MOB_NUMBER'.
+      MESSAGE E011(ZCRP_MSG).
+    ENDIF.
+  ENDIF.
+
+  IF GS_GEN-FAX_NUMBER IS NOT INITIAL.
+    FIND REGEX '[^0-9+\-\s()]' IN GS_GEN-FAX_NUMBER MATCH COUNT LV_INVALID.
+    IF LV_INVALID > 0.
+      SET CURSOR FIELD 'GS_GEN-FAX_NUMBER'.
+      MESSAGE E012(ZCRP_MSG).
+    ENDIF.
+  ENDIF.
+
 * ------------------ Validate Email -----------------------------------
+IF GS_GEN-EMAIL IS NOT INITIAL.
+  CLEAR LS_INPUT.
   LS_INPUT-TYPE = 'INT'.
   LS_INPUT-ADDRESS = GS_GEN-EMAIL.
 
-  IF LS_INPUT-ADDRESS IS NOT INITIAL.
     CALL FUNCTION 'SX_INTERNET_ADDRESS_TO_NORMAL'
       EXPORTING
         ADDRESS_UNSTRUCT    = LS_INPUT
@@ -2421,14 +2534,13 @@ FORM VALIDATE_SCREEN_301 .
         ERROR_ADDRESS       = 2
         ERROR_GROUP_ADDRESS = 3
         OTHERS              = 4.
-    .
+
     IF SY-SUBRC <> 0.
       SET CURSOR FIELD 'GS_GEN-EMAIL'.
       MESSAGE E009(ZCRP_MSG).
-    ELSE.
-      GS_GEN-EMAIL = LV_DOMAIN.
     ENDIF.
-  ENDIF.
+ENDIF.
+
 
   IF GS_GEN-COUNTRY IS NOT INITIAL.
     SELECT SINGLE LANDX
@@ -2468,6 +2580,12 @@ FORM VALIDATE_SCREEN_301 .
       MESSAGE E016(ZCRP_MSG) WITH GS_GEN-TIME_ZONE GS_GEN-REGION.
     ENDIF.
   ENDIF.
+
+  SELECT SINGLE CHECK_RULE_TXT
+    FROM UKM_CHCK_RULE0T
+    INTO @GV_CHECK_RULE
+    WHERE CHECK_RULE = @GS_CR-CHECK_RULE
+      AND LANGU = @SY-LANGU.
 ENDFORM.
 *&---------------------------------------------------------------------*
 *& Form F4_TIMEZONE
@@ -2547,8 +2665,7 @@ FORM F4_RECON_ACC .
     LS_FIELD      TYPE DYNPREAD,
     LV_RECACCOUNT TYPE KNB1-AKONT,
     LV_CC         TYPE BUKRS,
-    LV_DISPLAY    TYPE BOOLE-BOOLE,
-    LV_STATUS     TYPE BUS000FLDS-FLDSTAT.
+    LS_T001       TYPE T001.
 
   CLEAR LT_FIELD.
   LS_FIELD-FIELDNAME = 'GS_FI-BUKRS'.
@@ -2571,19 +2688,18 @@ FORM F4_RECON_ACC .
 
   CHECK LV_CC IS NOT INITIAL.
 
-  CALL FUNCTION 'BUS_FMOD_STATUS_GET'
-    EXPORTING
-      I_OBJAP  = BUPA_OBJAP
-      I_FLDGR  = FIELD_GRP_RECONACC
-    IMPORTING
-      E_STATUS = LV_STATUS.
+  SELECT SINGLE * INTO ls_t001
+    FROM t001
+    WHERE bukrs = lv_cc.
 
-  IF LV_STATUS = FSTAT_DISPLAY.
-    LV_DISPLAY = ABAP_TRUE.
+  IF sy-subrc <> 0.
+    SET CURSOR FIELD 'GS_FI-BUKRS'.
+    MESSAGE S017(ZCRP_MSG) DISPLAY LIKE 'E' WITH lv_cc.
+    EXIT.                             "Không gọi FI_F4_AKONT nữa
   ENDIF.
 
   CLEAR LT_FIELD.
-  LS_FIELD-FIELDNAME = 'GS_KNB1-AKONT'.
+  LS_FIELD-FIELDNAME = 'GS_FI-AKONT'.
   APPEND LS_FIELD TO LT_FIELD.
 
   CALL FUNCTION 'DYNP_VALUES_READ'
@@ -2607,185 +2723,9 @@ FORM F4_RECON_ACC .
       I_BUKRS = LV_CC
       I_MITKZ = 'D'
       I_AKONT = LV_RECACCOUNT
-      I_XSHOW = LV_DISPLAY
     IMPORTING
       E_AKONT = GS_FI-AKONT.
-*   E_AKONT0             =
-*   EXCEPTIONS
-*     INVALID_CALL         = 1
-*     NOTHING_FOUND        = 2
-*     INTERNAL_ERROR       = 3
-*     OTHERS               = 4
-  .
-  IF SY-SUBRC <> 0.
-* Implement suitable error handling here
-  ENDIF.
 
-
-ENDFORM.
-*&---------------------------------------------------------------------*
-*& Form EVALUATE_CREDIT_SCORE
-*&---------------------------------------------------------------------*
-*&      --> <CR>_REQ_ID
-*&      --> <CR>_SEGMENT
-*&      --> <CR>_LIMIT_RULE
-*&      --> <CR>_CHECK_RULE
-*&      <-- <CR>_SCORE
-*&      <-- <CR>_RISK_CLASS
-*&      <-- <CR>_VALID_TO
-*&---------------------------------------------------------------------*
-FORM EVALUATE_CREDIT_SCORE USING    IV_REQID     TYPE ZEFA25_REQ_ID
-                                    IV_SEGMENT   TYPE UKM_CREDIT_SGMNT
-                                    IV_RULE      TYPE UKM_LIMIT_RULE
-                                    IV_CHECK     TYPE UKM_CHECK_RULE
-                                    IV_CRED_GROUP  TYPE UKM_CRED_GROUP
-                           CHANGING CV_SCORE     TYPE UKM_OWN_RATING
-                                    CV_RISK_CL   TYPE UKM_RISK_CLASS
-                                    CV_VALID_TO  TYPE DATUM.
-
-  DATA: LO_FACADE    TYPE REF TO CL_UKM_FACADE,
-        LO_FACTORY   TYPE REF TO CL_UKM_BUPA_FACTORY,
-        LO_PARTNER   TYPE REF TO CL_UKM_BUSINESS_PARTNER,
-        LS_CMS       TYPE UKM_S_BP_CMS,
-        LT_RISK      TYPE TABLE OF UKM_RISK_CL,
-        LV_SCORE     TYPE UKM_OWN_RATING,
-        LV_FROM      TYPE DECFLOAT16,
-        LV_TO        TYPE DECFLOAT16,
-        LV_SCORE_NUM TYPE DECFLOAT16.
-
-  TRY.
-      "------------------------------------------------------------"
-      " 1️⃣  Create Facade & Simulate BP (No real BP required)
-      "------------------------------------------------------------"
-      LO_FACADE  = CL_UKM_FACADE=>CREATE( I_ACTIVITY = CL_UKM_CNST_EVENTING=>BP_MAINTENANCE ).
-      LO_FACTORY = LO_FACADE->GET_BUPA_FACTORY( ).
-      LO_PARTNER = LO_FACTORY->GET_BUSINESS_PARTNER( I_PARTNER = 'TEMP' ).  "simulate only
-
-      "------------------------------------------------------------"
-      " 2️⃣  Setup Credit Profile for Calculation
-      "------------------------------------------------------------"
-      LS_CMS-LIMIT_RULE   = IV_RULE.
-      LS_CMS-CHECK_RULE   = IV_CHECK.
-      LS_CMS-CREDIT_GROUP = IV_CRED_GROUP.
-      LS_CMS-RISK_CLASS   = ''.
-      LS_CMS-OWN_RATING   = ''.
-
-      LO_PARTNER->SET_BP_CMS( EXPORTING IS_BP_CMS = LS_CMS ).
-
-      "------------------------------------------------------------"
-      " 3️⃣  Evaluate Credit Score (simulate)
-      "------------------------------------------------------------"
-      DATA(LO_CALC) = LO_FACADE->GET_CALCULATOR( ).
-      LO_PARTNER->EVALUATE_OWN_RATING( EXPORTING IO_CALCULATOR = LO_CALC ).
-      LO_PARTNER->GET_BP_CMS( IMPORTING ES_BP_CMS = LS_CMS ).
-
-      LV_SCORE = LS_CMS-OWN_RATING_CALC.
-      CV_SCORE = LV_SCORE.
-
-      "------------------------------------------------------------"
-      " 4️⃣  Determine Risk Class from UKM_RISK_CL
-      "------------------------------------------------------------"
-      LV_SCORE_NUM = LV_SCORE.
-      SELECT * FROM UKM_RISK_CL INTO TABLE @LT_RISK.
-
-      LOOP AT LT_RISK INTO DATA(LS_RISK).
-        LV_FROM = LS_RISK-SCORING_FROM.
-        LV_TO   = LS_RISK-SCORING_TO.
-        IF LV_SCORE_NUM BETWEEN LV_FROM AND LV_TO.
-          CV_RISK_CL = LS_RISK-RISK_CLASS.
-          EXIT.
-        ENDIF.
-      ENDLOOP.
-
-      IF CV_RISK_CL IS INITIAL.
-        ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
-          IV_REQID = IV_REQID IV_FIELD = 'RISK_CLASS'
-          IV_MSG   = |No Risk Class found for score { LV_SCORE }.| ).
-      ENDIF.
-
-      "------------------------------------------------------------"
-      " 5️⃣  Set VALID_TO = today + 365
-      "------------------------------------------------------------"
-      CV_VALID_TO = SY-DATUM + 365.
-
-    CATCH CX_ROOT INTO DATA(LX).
-      ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
-        IV_REQID = IV_REQID IV_FIELD = 'LIMIT_RULE'
-        IV_MSG   = |Credit scoring failed: { LX->GET_TEXT( ) }| ).
-  ENDTRY.
-ENDFORM.
-*--------------------------------------------------------------------*
-* FORM NORMALIZE_DATE_FIELD
-*--------------------------------------------------------------------*
-* Chuẩn hoá các field ngày từ Excel về format SAP YYYYMMDD
-*--------------------------------------------------------------------*
-FORM normalize_date_field USING iv_field TYPE string
-                          CHANGING cs_line TYPE any.
-
-  FIELD-SYMBOLS <f_date> TYPE any.
-  DATA lv TYPE string.
-
-  ASSIGN COMPONENT iv_field OF STRUCTURE cs_line TO <f_date>.
-  IF sy-subrc <> 0 OR <f_date> IS INITIAL.
-    RETURN.
-  ENDIF.
-
-  lv = |{ <f_date> }|.
-  CONDENSE lv NO-GAPS.
-
-  "=== remove separators
-  REPLACE ALL OCCURRENCES OF '-' IN lv WITH ''.
-  REPLACE ALL OCCURRENCES OF '/' IN lv WITH ''.
-  REPLACE ALL OCCURRENCES OF '.' IN lv WITH ''.
-
-  "=== Excel serial number (<= 6 digits)
-  IF lv CO '0123456789' AND strlen( lv ) <= 6.
-    TRY.
-        DATA days TYPE i.
-        DATA base TYPE d VALUE '18991230'.
-        <f_date> = base + days.
-        RETURN.
-    CATCH cx_sy_conversion_no_date.
-    ENDTRY.
-  ENDIF.
-
-  "=== 8 digits: auto detect
-  IF strlen( lv ) = 8 AND lv CO '0123456789'.
-
-    DATA(year)  = lv(4).
-    DATA(month) = lv+4(2).
-    DATA(day)   = lv+6(2).
-
-    "Case 1: YYYYMMDD
-    IF year BETWEEN '1900' AND '2099'
-       AND month BETWEEN '01' AND '12'
-       AND day BETWEEN '01' AND '31'.
-      <f_date> = lv.        "correct format
-      RETURN.
-    ENDIF.
-
-    "Case 2: DDMMYYYY
-    DATA(d) = lv(2).
-    DATA(m) = lv+2(2).
-    DATA(y) = lv+4(4).
-
-    IF d BETWEEN '01' AND '31'
-       AND m BETWEEN '01' AND '12'
-       AND y BETWEEN '1900' AND '2099'.
-      <f_date> = y && m && d.
-      RETURN.
-    ENDIF.
-
-  ENDIF.
-
-  "=== 6-digit DDMMYY
-  IF strlen( lv ) = 6.
-    <f_date> = '20' && lv+4(2) && lv+2(2) && lv(2).
-    RETURN.
-  ENDIF.
-
-  "=== không nhận dạng được → clear
-  CLEAR <f_date>.
 
 ENDFORM.
 *&---------------------------------------------------------------------*
@@ -2865,6 +2805,7 @@ FORM build_fcat_0400 CHANGING ct_fcat TYPE lvc_t_fcat.
   ENDLOOP.
 
 ENDFORM.
+*-----------------------------------------------------------------------OVERVIEW-----------------------------------------------------------------------
 *&---------------------------------------------------------------------*
 *& Form build_dropdown_status_0400
 *&---------------------------------------------------------------------*
@@ -2916,9 +2857,6 @@ FORM build_dropdown_entity_0400.
 ENDFORM.
 *&---------------------------------------------------------------------*
 *& Form SHOW_ALV_REPORT_0400
-*&   - Không dùng handler nữa
-*&   - Lần đầu: create ALV + set_table_for_first_display
-*&   - Các lần sau: chỉ refresh
 *&---------------------------------------------------------------------*
 FORM show_alv_report_0400.
 
@@ -2953,227 +2891,322 @@ FORM show_alv_report_0400.
 
 ENDFORM.
 *&---------------------------------------------------------------------*
-*& Form CREATE_CHART_AREA_0400 (FINAL STABLE VERSION)
+*& Form CREATE_CHART_AREA_0400
 *&---------------------------------------------------------------------*
 FORM create_chart_area_0400.
 
+  " Khởi tạo đối tượng Document vẽ Chart
+  IF go_doc_chart IS INITIAL.
+    CREATE OBJECT go_doc_chart.
+  ENDIF.
+
+  " Xóa nội dung cũ (nếu có) để vẽ lại
+  go_doc_chart->initialize_document( ).
+
   CASE gv_view_mode.
-    WHEN 'A'.  "Admin mode
+    WHEN 'A'.  " Admin mode
       PERFORM build_chart_admin_0400.
 
-    WHEN 'U'.  "User mode
+    WHEN 'U'.  " User mode
       PERFORM build_chart_user_0400.
 
     WHEN OTHERS.
       PERFORM build_chart_admin_0400.
   ENDCASE.
 
+  " Hiển thị Chart vào Container bên phải (GO_CONT_CHART_0400)
+  " Container này đã được lấy ID trong MODULE BUILD_SCREEN_0400 của bạn
+  go_doc_chart->display_document(
+    reuse_control = abap_true
+    parent        = go_cont_chart_0400 ).
+
 ENDFORM.
 
+*&---------------------------------------------------------------------*
+*& Form BUILD_CHART_ADMIN_0400
+*&---------------------------------------------------------------------*
 FORM build_chart_admin_0400.
 
-  DATA: lv_ready     TYPE i,
-        lv_error     TYPE i,
-        lv_submitted TYPE i,
-        lv_approved  TYPE i,
-        lv_rejected  TYPE i,
-        lv_rework    TYPE i,
-        lt_obj       TYPE STANDARD TABLE OF gfwdcpres,
-        ls_obj       TYPE gfwdcpres,
-        lv_total     TYPE i,
-        lo_dc        TYPE REF TO lcl_dc_pres,
-        lo_gp        TYPE REF TO cl_gui_gp_pres,
-        lo_manage    TYPE REF TO if_dc_management,
-        lv_id        TYPE i,
-        lv_retval    TYPE symsgno,
-        lv_title     TYPE gfwcuvac.
+  " 1. Định nghĩa Type nội bộ (Thay thế GFW_BUFF bị lỗi)
+  TYPES: BEGIN OF ty_chart_data,
+           label TYPE string,
+           val   TYPE i,
+           color TYPE string,
+         END OF ty_chart_data.
 
-  "===== Count =====
-  lv_ready     = REDUCE i( INIT x = 0 FOR wa IN gt_report WHERE ( status = 'READY'     ) NEXT x = x + 1 ).
-  lv_error     = REDUCE i( INIT x = 0 FOR wa IN gt_report WHERE ( status = 'ERROR'     ) NEXT x = x + 1 ).
-  lv_submitted = REDUCE i( INIT x = 0 FOR wa IN gt_report WHERE ( status = 'SUBMITTED' ) NEXT x = x + 1 ).
-  lv_approved  = REDUCE i( INIT x = 0 FOR wa IN gt_report WHERE ( status = 'APPROVED'  ) NEXT x = x + 1 ).
-  lv_rejected  = REDUCE i( INIT x = 0 FOR wa IN gt_report WHERE ( status = 'REJECTED'  ) NEXT x = x + 1 ).
-  lv_rework    = REDUCE i( INIT x = 0 FOR wa IN gt_report WHERE ( status = 'REWORK'    ) NEXT x = x + 1 ).
+  DATA: lt_chart_data TYPE STANDARD TABLE OF ty_chart_data,
+        ls_data       TYPE ty_chart_data.
+
+  DATA: lv_ready      TYPE i,
+        lv_error      TYPE i,
+        lv_submitted  TYPE i,
+        lv_approved   TYPE i,
+        lv_rejected   TYPE i,
+        lv_rework     TYPE i,
+        lv_total      TYPE i.
+
+  " 2. Logic tính toán (GIỮ NGUYÊN CODE CỦA BẠN)
+  lv_ready      = REDUCE i( INIT x = 0 FOR wa IN gt_report WHERE ( status = 'READY'     ) NEXT x = x + 1 ).
+  lv_error      = REDUCE i( INIT x = 0 FOR wa IN gt_report WHERE ( status = 'ERROR'     ) NEXT x = x + 1 ).
+  lv_submitted  = REDUCE i( INIT x = 0 FOR wa IN gt_report WHERE ( status = 'SUBMITTED' ) NEXT x = x + 1 ).
+  lv_approved   = REDUCE i( INIT x = 0 FOR wa IN gt_report WHERE ( status = 'APPROVED'  ) NEXT x = x + 1 ).
+  lv_rejected   = REDUCE i( INIT x = 0 FOR wa IN gt_report WHERE ( status = 'REJECTED'  ) NEXT x = x + 1 ).
+  lv_rework     = REDUCE i( INIT x = 0 FOR wa IN gt_report WHERE ( status = 'REWORK'    ) NEXT x = x + 1 ).
 
   lv_total = lv_ready + lv_error + lv_submitted + lv_approved + lv_rejected + lv_rework.
 
-  "===== ALWAYS append 6 bars =====
-  PERFORM append_bar USING 'READY'     lv_ready     CHANGING lt_obj.
-  PERFORM append_bar USING 'ERROR'     lv_error     CHANGING lt_obj.
-  PERFORM append_bar USING 'SUBMITTED' lv_submitted CHANGING lt_obj.
-  PERFORM append_bar USING 'APPROVED'  lv_approved  CHANGING lt_obj.
-  PERFORM append_bar USING 'REJECTED'  lv_rejected  CHANGING lt_obj.
-  PERFORM append_bar USING 'REWORK'    lv_rework    CHANGING lt_obj.
+  " 3. Đổ dữ liệu vào bảng tạm để vẽ
+  DEFINE _add_row_admin.
+    ls_data-label = &1.
+    ls_data-val   = &2.
+    ls_data-color = &3.
+    APPEND ls_data TO lt_chart_data.
+  END-OF-DEFINITION.
 
-  "===== Build chart (1 block duy nhất) =====
-  PERFORM build_chart_core USING lt_obj
+  _add_row_admin 'READY'      lv_ready      '#95a5a6'. " Grey
+  _add_row_admin 'ERROR'      lv_error      '#e74c3c'. " Red
+  _add_row_admin 'SUBMITTED'  lv_submitted  '#f39c12'. " Orange
+  _add_row_admin 'APPROVED'   lv_approved   '#27ae60'. " Green
+  _add_row_admin 'REJECTED'   lv_rejected   '#c0392b'. " Dark Red
+  _add_row_admin 'REWORK'     lv_rework     '#8e44ad'. " Purple
+
+  " 4. Gọi Form vẽ HTML
+  PERFORM render_html_chart USING lt_chart_data
                                   'Status Overview (Admin)'
                                   lv_total.
 
 ENDFORM.
 
+*&---------------------------------------------------------------------*
+*& Form BUILD_CHART_USER_0400
+*&---------------------------------------------------------------------*
 FORM build_chart_user_0400.
+
+  " Định nghĩa Type nội bộ
+  TYPES: BEGIN OF ty_chart_data,
+           label TYPE string,
+           val   TYPE i,
+           color TYPE string,
+         END OF ty_chart_data.
+
+  DATA: lt_chart_data TYPE STANDARD TABLE OF ty_chart_data,
+        ls_data       TYPE ty_chart_data.
 
   DATA: lv_approved  TYPE i,
         lv_rejected  TYPE i,
         lv_rework    TYPE i,
-        lt_obj       TYPE STANDARD TABLE OF gfwdcpres,
         lv_total     TYPE i.
 
+  " Logic tính toán (GIỮ NGUYÊN)
   lv_approved = REDUCE i( INIT x = 0 FOR wa IN gt_report WHERE ( status = 'APPROVED' ) NEXT x = x + 1 ).
   lv_rejected = REDUCE i( INIT x = 0 FOR wa IN gt_report WHERE ( status = 'REJECTED' ) NEXT x = x + 1 ).
   lv_rework   = REDUCE i( INIT x = 0 FOR wa IN gt_report WHERE ( status = 'REWORK'   ) NEXT x = x + 1 ).
 
   lv_total = lv_approved + lv_rejected + lv_rework.
 
-  PERFORM append_bar USING 'APPROVED' lv_approved CHANGING lt_obj.
-  PERFORM append_bar USING 'REJECTED' lv_rejected CHANGING lt_obj.
-  PERFORM append_bar USING 'REWORK'   lv_rework   CHANGING lt_obj.
+  DEFINE _add_row_user.
+    ls_data-label = &1.
+    ls_data-val   = &2.
+    ls_data-color = &3.
+    APPEND ls_data TO lt_chart_data.
+  END-OF-DEFINITION.
 
-  PERFORM build_chart_core USING lt_obj
+  _add_row_user 'APPROVED'   lv_approved   '#27ae60'.
+  _add_row_user 'REJECTED'   lv_rejected   '#c0392b'.
+  _add_row_user 'REWORK'     lv_rework     '#8e44ad'.
+
+  PERFORM render_html_chart USING lt_chart_data
                                   'Status Overview (User)'
                                   lv_total.
 
 ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form RENDER_HTML_CHART_COMPACT
+*&---------------------------------------------------------------------*
+FORM render_html_chart USING it_data  TYPE ANY TABLE
+                             iv_title TYPE string
+                             iv_total TYPE i.
 
-FORM build_chart_core USING
-           it_obj   TYPE ty_obj_tab
-           iv_title TYPE gfwcuvac
-           iv_total TYPE i.
+  TYPE-POOLS: sdydo.
+  DATA: lt_html TYPE STANDARD TABLE OF w3html,
+        ls_html TYPE w3html.
 
-  DATA: lo_dc     TYPE REF TO lcl_dc_pres,
-        lo_manage TYPE REF TO if_dc_management,
-        lo_gp     TYPE REF TO cl_gui_gp_pres,
-        lv_id     TYPE i,
-        lv_retval TYPE symsgno,
-        lt_groups TYPE gfw_grpid_list,
-        lv_grp    TYPE string.
+  " Các biến trung gian
+  DATA: lv_pct_curr TYPE p DECIMALS 1,
+        lv_width    TYPE string,
+        lv_val_str  TYPE string,
+        lv_color    TYPE string,
+        lv_label    TYPE string,
+        lv_line     TYPE string.
 
-  DATA: go_dc_pres TYPE REF TO lcl_dc_pres,
-      go_gp_pres TYPE REF TO cl_gui_gp_pres.
+  FIELD-SYMBOLS: <fs_row>   TYPE any,
+                 <fs_val>   TYPE i,
+                 <fs_label> TYPE string,
+                 <fs_color> TYPE string.
 
-  "===========================================================
-  " 0. FULL RESET – Phải reset cả 3 object, nếu không chart
-  "    sẽ reuse cache và KHÔNG refresh khi đổi mode
-  "===========================================================
-  IF go_chart_engine IS BOUND.
-    go_chart_engine->if_graphic_proxy~free( ).
-    FREE go_chart_engine.
-    CLEAR go_chart_engine.
-  ENDIF.
+  CLEAR lt_html.
 
-  IF go_dc_pres IS BOUND.
-    FREE go_dc_pres.
-    CLEAR go_dc_pres.
-  ENDIF.
+  "====================================================================
+  " MAIN CONTAINER (Compact style)
+  "====================================================================
+  CLEAR ls_html.
+  " Giảm border-radius và shadow nhẹ hơn
+  ls_html-line = '<div style="font-family:''Segoe UI'', Arial, sans-serif; padding:0; ' &&
+                 'background:#fff; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.08); ' &&
+                 'overflow:hidden; border:1px solid #e0e0e0;">'.
+  APPEND ls_html TO lt_html.
 
-  IF go_gp_pres IS BOUND.
-    FREE go_gp_pres.
-    CLEAR go_gp_pres.
-  ENDIF.
+  "====================================================================
+  " HEADER (Thu gọn chiều cao)
+  "====================================================================
+  CLEAR ls_html.
+  " Padding giảm xuống 10px 15px
+  ls_html-line = '<div style="background-color:#4A5568; ' &&
+                 'padding:10px 15px; display:flex; justify-content:space-between; align-items:center; color:white;">'.
+  APPEND ls_html TO lt_html.
 
-  "===========================================================
-  " 1. Tạo mới Data Container (DC PRES)
-  "===========================================================
-  CREATE OBJECT go_dc_pres.
-  lo_manage = go_dc_pres.
+  " Title bên trái
+  lv_line = '<div style="font-size:15px; font-weight:600; letter-spacing:0.3px;">' &&
+            '📊 ' && iv_title &&
+            '</div>'.
+  CLEAR ls_html. ls_html-line = lv_line. APPEND ls_html TO lt_html.
 
-  lo_manage->init(
-     IMPORTING id     = lv_id
-               retval = lv_retval ).
+  " Total Badge bên phải (đưa lên cùng dòng với title cho gọn)
+  lv_val_str = iv_total. CONDENSE lv_val_str.
+  lv_line = '<div style="font-size:11px; opacity:0.9; background:rgba(255,255,255,0.1); ' &&
+            'padding:2px 8px; border-radius:10px;">' &&
+            'Total: <b>' && lv_val_str && '</b>' &&
+            '</div>'.
+  CLEAR ls_html. ls_html-line = lv_line. APPEND ls_html TO lt_html.
 
-  "===========================================================
-  " 2. Gán dữ liệu bars vào DC
-  "===========================================================
-  LOOP AT it_obj INTO DATA(ls_obj).
-    go_dc_pres->set_obj_values(
-       EXPORTING id  = lv_id
-                 obj = ls_obj
-       IMPORTING retval = lv_retval ).
-  ENDLOOP.
+  CLEAR ls_html. ls_html-line = '</div>'. APPEND ls_html TO lt_html. " End Header
 
-  "===========================================================
-  " 3. Tạo Graphic Proxy (GP PRES)
-  "===========================================================
-  CREATE OBJECT go_gp_pres.
+  "====================================================================
+  " BODY CONTENT (Compact Padding)
+  "====================================================================
+  CLEAR ls_html.
+  " Padding body giảm xuống 12px
+  ls_html-line = '<div style="padding:12px;">'.
+  APPEND ls_html TO lt_html.
 
-  go_gp_pres->if_graphic_proxy~init(
-      EXPORTING parent     = go_cont_chart_0400
-                dc         = go_dc_pres
-                prod_id    = cl_gui_gp_pres=>co_prod_chart
-                force_prod = gfw_true
-      IMPORTING retval     = lv_retval ).
+  " START TABLE
+  CLEAR ls_html.
+  ls_html-line = '<table style="width:100%; border-collapse:collapse; border:none;">'.
+  APPEND ls_html TO lt_html.
 
-  go_chart_engine = go_gp_pres.
+  LOOP AT it_data ASSIGNING <fs_row>.
+    " Ánh xạ dữ liệu
+    ASSIGN COMPONENT 'LABEL' OF STRUCTURE <fs_row> TO <fs_label>.
+    ASSIGN COMPONENT 'VAL'   OF STRUCTURE <fs_row> TO <fs_val>.
+    ASSIGN COMPONENT 'COLOR' OF STRUCTURE <fs_row> TO <fs_color>.
 
-  "===========================================================
-  " 4. Set tên các field trong dataset
-  "===========================================================
-  go_gp_pres->set_dc_names(
-      EXPORTING obj_id = 'OBJID'
-                dim1   = 'X_VAL'
-                dim2   = 'Y_VAL'
-                grp_id = 'GRPID'
-                objref_id = 'CU_REFOBJ'
-      IMPORTING retval = lv_retval ).
-
-  "===========================================================
-  " 5. Build Group List – phải dùng READ TABLE, không dùng NOT IN
-  "===========================================================
-  LOOP AT it_obj INTO ls_obj.
-    lv_grp = ls_obj-grpid.
-
-    IF lv_grp IS INITIAL.
-      CONTINUE.
+    " Tính toán
+    IF <fs_val> IS ASSIGNED.
+      lv_val_str = <fs_val>. CONDENSE lv_val_str.
+      IF iv_total > 0.
+        lv_pct_curr = ( <fs_val> * 100 ) / iv_total.
+      ELSE.
+        lv_pct_curr = 0.
+      ENDIF.
+      lv_width = lv_pct_curr. CONDENSE lv_width.
+    ELSE.
+      CLEAR: lv_val_str, lv_width, lv_pct_curr.
     ENDIF.
 
-    READ TABLE lt_groups WITH TABLE KEY table_line = lv_grp TRANSPORTING NO FIELDS.
-    IF sy-subrc <> 0.
-      APPEND lv_grp TO lt_groups.
-    ENDIF.
+    IF <fs_label> IS ASSIGNED. lv_label = <fs_label>. ELSE. CLEAR lv_label. ENDIF.
+    IF <fs_color> IS ASSIGNED. lv_color = <fs_color>. ELSE. CLEAR lv_color. ENDIF.
+
+    DATA: lv_icon TYPE string.
+    CASE lv_label.
+      WHEN 'READY'.     lv_icon = '⚪'.
+      WHEN 'ERROR'.     lv_icon = '🔴'.
+      WHEN 'SUBMITTED'. lv_icon = '🟡'.
+      WHEN 'APPROVED'.  lv_icon = '🟢'.
+      WHEN 'REJECTED'.  lv_icon = '🔴'.
+      WHEN 'REWORK'.    lv_icon = '🟣'.
+      WHEN OTHERS.      lv_icon = '⚫'.
+    ENDCASE.
+
+    " VẼ DÒNG (TR)
+    CLEAR ls_html.
+    ls_html-line = '<tr style="border-bottom:1px solid #f5f5f5;">'.
+    APPEND ls_html TO lt_html.
+
+    " --- COL 1: LABEL ---
+    " Padding giảm mạnh: 6px trên/dưới. Font giảm xuống 12px
+    lv_line = '<td style="width:130px; padding:6px 4px; vertical-align:middle; white-space:nowrap;">' &&
+              '<span style="margin-right:4px; font-size:10px;">' && lv_icon && '</span>' &&
+              '<span style="font-size:11px; font-weight:700; color:#555; text-transform:uppercase;">' &&
+              lv_label && '</span>' &&
+              '</td>'.
+    CLEAR ls_html. ls_html-line = lv_line. APPEND ls_html TO lt_html.
+
+    " --- COL 2: BAR ---
+    CLEAR ls_html.
+    ls_html-line = '<td style="padding:6px 8px; vertical-align:middle;">'.
+    APPEND ls_html TO lt_html.
+
+    " Thanh Bar chiều cao giảm còn 8px (Slim Bar)
+    lv_line = '<div style="height:8px; background-color:#edf2f7; border-radius:4px; overflow:hidden; width:100%;">' &&
+              '<div style="height:100%; width:' && lv_width && '%; background-color:' && lv_color && '; border-radius:4px;"></div>' &&
+              '</div>'.
+    CLEAR ls_html. ls_html-line = lv_line. APPEND ls_html TO lt_html.
+
+    CLEAR ls_html. ls_html-line = '</td>'. APPEND ls_html TO lt_html.
+
+    " --- COL 3: VALUE ---
+    " Gom Value và % lại gọn gàng. Font value 13px bold.
+    DATA: lv_pct_str TYPE string.
+    lv_pct_str = lv_pct_curr. CONDENSE lv_pct_str.
+
+    lv_line = '<td style="width:80px; padding:6px 4px; text-align:right; vertical-align:middle;">' &&
+              '<span style="font-size:13px; font-weight:700; color:#333;">' && lv_val_str && '</span>' &&
+              '<span style="font-size:10px; color:#888; margin-left:4px;">(' && lv_pct_str && '%)</span>' &&
+              '</td>'.
+    CLEAR ls_html. ls_html-line = lv_line. APPEND ls_html TO lt_html.
+
+    CLEAR ls_html. ls_html-line = '</tr>'. APPEND ls_html TO lt_html.
+
   ENDLOOP.
 
-  "===========================================================
-  " 6. Title
-  "===========================================================
-  DATA lv_full_title TYPE gfwcuvac.
-  lv_full_title = |{ iv_title } - Total { iv_total }|.
+  CLEAR ls_html. ls_html-line = '</table>'. APPEND ls_html TO lt_html.
+  CLEAR ls_html. ls_html-line = '</div>'. APPEND ls_html TO lt_html. " End Body
 
-  go_gp_pres->create_customizing(
-      EXPORTING instance_id = 'BAR'
-                grpids      = lt_groups
-                title       = lv_full_title
-      IMPORTING retval      = lv_retval ).
+  "====================================================================
+  " FOOTER (Nhỏ gọn)
+  "====================================================================
+  DATA: lv_date_str TYPE string, lv_time_str TYPE string.
+  lv_date_str = |{ sy-datum DATE = USER }|.
+  lv_time_str = |{ sy-uzeit TIME = USER }|.
 
-  "===========================================================
-  " 7. Activate chart
-  "===========================================================
-  go_gp_pres->if_graphic_proxy~activate( IMPORTING retval = lv_retval ).
-  lo_manage->distribute_changes( IMPORTING retval = lv_retval ).
-  cl_gui_cfw=>flush( ).
+  CLEAR ls_html.
+  ls_html-line = '<div style="background:#f8fafc; padding:6px 15px; border-top:1px solid #eee;">' &&
+                 '<table style="width:100%; border:none; border-collapse:collapse;"><tr>'.
+  APPEND ls_html TO lt_html.
 
-ENDFORM.
+  lv_line = '<td style="text-align:left; font-size:10px; color:#a0aec0;">' &&
+            '🕒 ' && lv_date_str && ' ' && lv_time_str && '</td>'.
+  CLEAR ls_html. ls_html-line = lv_line. APPEND ls_html TO lt_html.
 
+  lv_line = '<td style="text-align:right; font-size:10px; color:#a0aec0;">' &&
+            '👤 ' && sy-uname && '</td>'.
+  CLEAR ls_html. ls_html-line = lv_line. APPEND ls_html TO lt_html.
 
-FORM append_bar USING iv_status TYPE string
-                      iv_count  TYPE i
-                CHANGING ct_obj TYPE STANDARD TABLE.
+  CLEAR ls_html. ls_html-line = '</tr></table></div>'. APPEND ls_html TO lt_html.
 
-  DATA ls TYPE gfwdcpres.
+  " End Main Container
+  CLEAR ls_html.
+  ls_html-line = '</div>'.
+  APPEND ls_html TO lt_html.
 
-  CLEAR ls.
-  ls-objid = lines( ct_obj ) + 1.
-  ls-x_val = iv_status.
-  ls-y_val = iv_count.
-  ls-grpid = iv_status.
-
-  APPEND ls TO ct_obj.
+  " Render
+  go_doc_chart->add_static_html(
+    string_with_html = ''
+    table_with_html  = lt_html ).
 
 ENDFORM.
 *---------------------------------------------------------------------*
 * FORM SHOW_MONITORING_ALV_0401
-*   - Hiển thị ALV list các Request trên màn hình Monitoring
 *---------------------------------------------------------------------*
 FORM show_monitoring_alv_0401 .
 
@@ -3268,7 +3301,7 @@ FORM show_all_changed_log .
     INTO TABLE @gt_log_all.
 
   IF gt_log_all IS INITIAL.
-    MESSAGE 'No change log entries found.' TYPE 'I'.
+    MESSAGE S038(ZCRP_MSG) DISPLAY LIKE 'E'.
     RETURN.
   ENDIF.
 
@@ -3375,9 +3408,9 @@ FORM apply_filter_0411.
   ENDIF.
 
   IF gt_log_all IS INITIAL.
-    MESSAGE 'No log entries in selected date range.' TYPE 'I'.
+    MESSAGE S039(ZCRP_MSG) DISPLAY LIKE 'E'.
   ELSE.
-    MESSAGE |Showing logs from { p_date_from } to { p_date_to }.| TYPE 'S'.
+    MESSAGE S040(ZCRP_MSG) WITH p_date_from p_date_to.
   ENDIF.
 
 ENDFORM.
@@ -3394,13 +3427,13 @@ FORM load_all_log_0411.
     INTO TABLE @gt_log_all.
 
   IF gt_log_all IS INITIAL.
-    MESSAGE 'No change log entries found.' TYPE 'I'.
+    MESSAGE S038(ZCRP_MSG) DISPLAY LIKE 'E'.
   ENDIF.
 
 ENDFORM.
-*&---------------------------------------------------------------------*
-*& Form display_log_0411
-*&---------------------------------------------------------------------*
+*---------------------------------------------------------------------*
+* FORM display_log_0411
+*---------------------------------------------------------------------*
 FORM display_log_0411.
 
   DATA: lt_fcat TYPE lvc_t_fcat,
@@ -3408,7 +3441,6 @@ FORM display_log_0411.
         ls_layo TYPE lvc_s_layo,
         ls_sort TYPE lvc_s_sort.
 
-  "=== Field Catalog ===
   CALL FUNCTION 'LVC_FIELDCATALOG_MERGE'
     EXPORTING
       i_structure_name = 'ZCUST_BP_CHA_LOG'
@@ -3416,32 +3448,85 @@ FORM display_log_0411.
       ct_fieldcat      = lt_fcat.
 
   LOOP AT lt_fcat ASSIGNING FIELD-SYMBOL(<fcat>).
+
     CASE <fcat>-fieldname.
+
       WHEN 'MANDT'.
         <fcat>-no_out = abap_true.
+
+      WHEN 'CHANGE_DATE'.
+        <fcat>-coltext = 'Date'.
+        <fcat>-col_pos = 1.
+
+      WHEN 'REQ_ID'.
+        <fcat>-coltext = 'Request ID'.
+        <fcat>-col_pos = 2.
+
+      WHEN 'SEQNO'.
+        <fcat>-coltext = 'Seq'.
+        <fcat>-col_pos = 3.
+
+      WHEN 'CHANGE_TIME'.
+        <fcat>-coltext = 'Time'.
+        <fcat>-col_pos = 4.
+
+      WHEN 'CHANGED_BY'.
+        <fcat>-coltext = 'By'.
+        <fcat>-col_pos = 5.
+
+      WHEN 'ACTION'.
+        <fcat>-coltext = 'Action'.
+        <fcat>-col_pos = 6.
+
+      WHEN 'TABNAME'.
+        <fcat>-col_pos = 7.
+
+      WHEN 'FIELDNAME'.
+        <fcat>-col_pos = 8.
+
+      WHEN 'OLD_VALUE'.
+        <fcat>-coltext = 'Old Value'.
+        <fcat>-col_pos = 9.
+
+      WHEN 'NEW_VALUE'.
+        <fcat>-coltext = 'New Value'.
+        <fcat>-col_pos = 10.
+
       WHEN 'MESSAGE'.
         <fcat>-outputlen = 80.
         <fcat>-coltext = 'Message / Description'.
+        <fcat>-col_pos = 11.
+
+      WHEN 'PROGNAME'.
+        <fcat>-coltext = 'Function Class'.
+        <fcat>-col_pos = 12.
+
     ENDCASE.
   ENDLOOP.
 
-  "=== Layout ===
   CLEAR ls_layo.
   ls_layo-cwidth_opt = abap_true.
   ls_layo-zebra      = abap_true.
+  ls_layo-no_merging = abap_false.
   ls_layo-grid_title = 'All Changed Log Overview'.
 
-  "=== Sort ===
   CLEAR ls_sort.
   ls_sort-fieldname = 'CHANGE_DATE'.
-  ls_sort-up        = 'X'.
+  ls_sort-up        = abap_true.
   ls_sort-group     = 'X'.
+  ls_sort-subtot    = 'X'.
   APPEND ls_sort TO lt_sort.
 
   CLEAR ls_sort.
-  ls_sort-fieldname = 'CHANGED_BY'.
-  ls_sort-up        = 'X'.
+  ls_sort-fieldname = 'REQ_ID'.
+  ls_sort-up        = abap_true.
   ls_sort-group     = 'X'.
+  ls_sort-subtot    = 'X'.
+  APPEND ls_sort TO lt_sort.
+
+  CLEAR ls_sort.
+  ls_sort-fieldname = 'SEQNO'.
+  ls_sort-up        = abap_true.
   APPEND ls_sort TO lt_sort.
 
   CALL METHOD go_alv_log->set_table_for_first_display
@@ -3507,6 +3592,46 @@ FORM build_status_dropdown.
               values = lt_values.
 
 ENDFORM.
+*&---------------------------------------------------------------------*
+*&      CLASS zcl_fa25sap07_mon_handler DEFINITION
+*&---------------------------------------------------------------------*
+CLASS zcl_fa25sap07_mon_handler DEFINITION.
+  PUBLIC SECTION.
+    CLASS-METHODS:
+      handle_double_click
+        FOR EVENT double_click OF cl_gui_alv_grid
+        IMPORTING e_row e_column.
+ENDCLASS.
+*&---------------------------------------------------------------------*
+*&      CLASS zcl_fa25sap07_mon_handler IMPLEMENTATION
+*&---------------------------------------------------------------------*
+CLASS zcl_fa25sap07_mon_handler IMPLEMENTATION.
+  METHOD handle_double_click.
+
+    DATA ls_row TYPE ty_mon_0401.
+
+    READ TABLE gt_mon_0401 INTO ls_row INDEX e_row-index.
+    IF sy-subrc <> 0.
+      MESSAGE S041(ZCRP_MSG) DISPLAY LIKE 'E'.
+      RETURN.
+    ENDIF.
+
+    IF ls_row-status <> 'REWORK'.
+      MESSAGE S042(ZCRP_MSG) DISPLAY LIKE 'E'.
+      RETURN.
+    ENDIF.
+
+    "=== QUAN TRỌNG: Set mode + req_id y như đồng nghiệp bạn ===
+    GD_SCREEN_MODE = GC_MODE_DISPLAY.
+    GS_REQ_HDR-REQ_ID = ls_row-req_id.
+    GS_REQ_HDR-STATUS = ls_row-status.
+
+    MESSAGE S043(ZCRP_MSG) DISPLAY LIKE 'E' WITH GS_REQ_HDR-REQ_ID.
+
+    CALL SCREEN 300.
+
+  ENDMETHOD.
+ENDCLASS.
 *&---------------------------------------------------------------------*
 *& Form SET_RULES_DROPDOWN
 *&---------------------------------------------------------------------*
@@ -3592,6 +3717,10 @@ ENDFORM.
 CLASS LCL_EVENT_HANDLER DEFINITION.
   PUBLIC SECTION.
     CLASS-METHODS:
+*      HANDLE_USER_COMMAND
+*        FOR EVENT USER_COMMAND OF CL_GUI_ALV_GRID
+*        IMPORTING E_UCOMM,
+
       HANDLE_double_click
         FOR EVENT double_click OF CL_GUI_ALV_GRID
         IMPORTING E_ROW E_COLUMN.
@@ -3600,6 +3729,13 @@ ENDCLASS.
 *&      CLASS lcl_event_handler IMPLEMENTATION
 *&---------------------------------------------------------------------*
 CLASS LCL_EVENT_HANDLER IMPLEMENTATION.
+*  METHOD HANDLE_USER_COMMAND.
+*    CASE e_ucomm.
+*      WHEN 'LOG_SHOW'.     "Button bạn tự đặt trong ALV toolbar
+*        PERFORM handle_button_click.
+*    ENDCASE.
+*  ENDMETHOD.
+
   METHOD  HANDLE_double_click.
     DATA: ls_row TYPE TY_REQ_INF.
 
@@ -3607,6 +3743,9 @@ CLASS LCL_EVENT_HANDLER IMPLEMENTATION.
      IF sy-subrc = 0.
       GD_SCREEN_MODE = GC_MODE_DISPLAY.
       GS_REQ_HDR-REQ_ID = ls_row-req_id.
+      GS_REQ_HDR-STATUS = ls_row-status.
+      GS_REQ_HDR-BP_NUMBER = LS_ROW-BP_NUMBER.
+      CLEAR: GV_OKCODE.
       CALL SCREEN 300.
     ENDIF.
 
@@ -3658,18 +3797,18 @@ FORM ALV_CREATE_100_CONT .
   DATA: lt_text TYPE STANDARD TABLE OF ty_text_line.
 
 " Nạp văn bản vào bảng, mỗi dòng là một APPEND
-APPEND 'Customer Registration Program – Request Management' TO lt_text.
-APPEND ''                                           TO lt_text. " Dòng trống
-APPEND 'Features:'                                  TO lt_text.
-APPEND ' - Display a list of all created Requests.' TO lt_text.
-APPEND ' - View Request details.'                     TO lt_text.
-APPEND ' - Resubmit Requests with "Rework" status.'    TO lt_text.
-APPEND ' - Track the processing progress.'         TO lt_text.
-APPEND ''                                           TO lt_text. " Dòng trống
-APPEND 'Instructions:'                                  TO lt_text.
-APPEND ' - Select a Request from the ALV below.'          TO lt_text.
-APPEND ' - Press the "Resubmit" button if needed.'        TO lt_text.
-APPEND ' - Double-click to open the detail form.'         TO lt_text.
+APPEND TEXT-001 TO lt_text.
+APPEND ''       TO lt_text. " Dòng trống
+APPEND TEXT-002 TO lt_text.
+APPEND TEXT-003 TO lt_text.
+APPEND TEXT-004 TO lt_text.
+APPEND TEXT-005 TO lt_text.
+APPEND TEXT-006 TO lt_text.
+APPEND ''       TO lt_text. " Dòng trống
+APPEND TEXT-007 TO lt_text.
+APPEND TEXT-008 TO lt_text.
+APPEND TEXT-009 TO lt_text.
+APPEND TEXT-010 TO lt_text.
 
   go_describe->set_text_as_r3table( lt_text ).
   GO_GRID_01  = NEW #( I_PARENT = LO_CONT_BOTTOM1 ).
@@ -3696,7 +3835,7 @@ FORM DISPLAY_LOGO .
       go_logo->load_picture_from_url( url = lv_url ).
       go_logo->set_display_mode( display_mode = cl_gui_picture=>display_mode_fit_center ).
     ELSE.
-      MESSAGE 'Logo not found in SE78 (Z_LOGO_SD_SAP07)' TYPE 'I'.
+      MESSAGE S044(ZCRP_MSG) DISPLAY LIKE 'E'.
     ENDIF.
 ENDFORM.
 *&---------------------------------------------------------------------*
@@ -3807,6 +3946,7 @@ FORM ITAB_TO_FIELDCATALOG  USING    PT_REQ_HDR TYPE ANY TABLE
    LOOP AT PT_FIELDCAT ASSIGNING FIELD-SYMBOL(<LFS_FIELDCAT>).
     CASE <LFS_FIELDCAT>-FIELDNAME.
         _MAPPING_FIELDCAT: 'REQ_ID'               'C' ABAP_ON 'Request ID'        ABAP_ON   ABAP_ON,
+                           'BP_NUMBER'            'L' ABAP_ON 'BP Number'         ABAP_OFF  ABAP_OFF,
                            'REQ_TYPE'             'C' ABAP_ON 'Request Type'      ABAP_ON   ABAP_OFF,
                            'BUKRS'                'L' ABAP_ON 'Company Code'      ABAP_ON   ABAP_OFF,
                            'VKORG'                'L' ABAP_ON 'Sales Org.'        ABAP_ON   ABAP_OFF,
@@ -3816,8 +3956,8 @@ FORM ITAB_TO_FIELDCATALOG  USING    PT_REQ_HDR TYPE ANY TABLE
                            'DECIDED_BY'           'C' ABAP_ON 'Decided by'        ABAP_OFF  ABAP_OFF,
                            'DECIDED_ON'           'L' ABAP_ON 'Decided on'        ABAP_OFF  ABAP_OFF,
                            'STATUS'               'C' ABAP_ON 'Status'            ABAP_OFF  ABAP_OFF,
-                           'DECISION_COMMENTS'    'L' ABAP_ON 'Decision comments' ABAP_OFF  ABAP_OFF,
-                           'BP_NUMBER'            'L' ABAP_ON 'BP Number'         ABAP_OFF  ABAP_OFF.
+                           'DECISION_COMMENTS'    'L' ABAP_ON 'Decision comments' ABAP_OFF  ABAP_OFF.
+
       WHEN OTHERS.
         <LFS_FIELDCAT>-TECH = ABAP_ON.
     ENDCASE.
@@ -3873,7 +4013,52 @@ ENDFORM.
 *& text
 *&---------------------------------------------------------------------*
 FORM GET_REQ_DATA .
+  DATA: lr_bukrs    TYPE RANGE OF zcust_bp_stg_fi-bukrs,
+        lr_vkorg    TYPE RANGE OF zcust_bp_stg_sa-vkorg,
+        lr_req_type TYPE RANGE OF zcust_bp_req_hdr-req_type,
+        lr_cust_type TYPE RANGE OF zcust_bp_stg_gen-bp_type,
+        lr_status   TYPE RANGE OF zcust_bp_req_hdr-status,
+        lr_create_by   TYPE RANGE OF sy-uname,
+        lr_date     TYPE RANGE OF dats. "Lưu ý kiểu dữ liệu Date/Timestamp
+
+  IF gv_company_code IS NOT INITIAL.
+    APPEND VALUE #( sign = 'I' option = 'EQ' low = gv_company_code ) TO lr_bukrs.
+  ENDIF.
+
+  IF gv_sales_org IS NOT INITIAL.
+    APPEND VALUE #( sign = 'I' option = 'EQ' low = gv_sales_org ) TO lr_vkorg.
+  ENDIF.
+
+  IF GV_REQ_TYPE IS NOT INITIAL.
+    APPEND VALUE #( sign = 'I' option = 'EQ' low = GV_REQ_TYPE ) TO lr_req_type.
+  ENDIF.
+
+  IF gv_customer_type IS NOT INITIAL.
+    APPEND VALUE #( sign = 'I' option = 'EQ' low = gv_customer_type ) TO lr_cust_type.
+  ENDIF.
+
+  IF gv_status IS NOT INITIAL.
+    APPEND VALUE #( sign = 'I' option = 'EQ' low = gv_status ) TO lr_status.
+  ENDIF.
+
+  IF gv_create_by IS NOT INITIAL.
+    APPEND VALUE #( sign = 'I' option = 'EQ' low = gv_create_by ) TO lr_create_by.
+  ENDIF.
+
+  " 7. Date Range (GV_DATE_LOW / HIGH -> A~CREATED_AT)
+  " Xử lý logic từ ngày... đến ngày...
+  IF gv_date_low IS NOT INITIAL OR gv_date_high IS NOT INITIAL.
+    APPEND VALUE #(
+    sign   = 'I'
+    option = COND #( WHEN gv_date_low IS NOT INITIAL AND gv_date_high IS NOT INITIAL THEN 'BT'
+                     WHEN gv_date_low IS NOT INITIAL THEN 'GE'
+                     ELSE 'LE' )
+    low    = gv_date_low
+    high   = gv_date_high ) TO lr_date.
+  ENDIF.
+
   SELECT A~REQ_ID,
+         A~BP_NUMBER,
          A~REQ_TYPE,
          B~BUKRS,
          C~VKORG,
@@ -3883,13 +4068,21 @@ FORM GET_REQ_DATA .
          A~DECIDED_BY,
          A~DECIDED_ON,
          A~STATUS,
-         A~DECISION_COMMENTS,
-         A~BP_NUMBER
+         A~DECISION_COMMENTS
     FROM ZCUST_BP_REQ_HDR AS A
     LEFT JOIN ZCUST_BP_STG_FI AS B ON B~REQ_ID = A~REQ_ID
     LEFT JOIN ZCUST_BP_STG_SA AS C ON C~REQ_ID = A~REQ_ID
     LEFT JOIN ZCUST_BP_STG_GEN AS D ON D~REQ_ID = A~REQ_ID
+    WHERE A~REQ_TYPE      IN @lr_req_type
+      AND B~BUKRS         IN @lr_bukrs
+      AND C~VKORG         IN @lr_vkorg
+      AND D~BP_TYPE       IN @lr_cust_type
+      AND A~STATUS        IN @lr_status
+      AND A~CREATED_BY    IN @lr_create_by
+      AND A~CREATED_AT    IN @lr_date
     INTO CORRESPONDING FIELDS OF TABLE @GT_REQ_HDR.
+
+  SORT gt_req_hdr BY req_id DESCENDING.
 
 ENDFORM.
 *&---------------------------------------------------------------------*
@@ -3899,19 +4092,33 @@ ENDFORM.
 *&---------------------------------------------------------------------*
 FORM DISPLAY_REQ_INF  USING    I_GS_REQ_HDR_REQ_ID.
   SELECT SINGLE *
+  FROM ZCUST_BP_REQ_HDR
+  INTO @GS_REQ_HDR
+  WHERE REQ_ID = @I_GS_REQ_HDR_REQ_ID.
+
+  SELECT SINGLE *
   FROM ZCUST_BP_STG_GEN
   INTO  @GS_GEN
   WHERE REQ_ID = @I_GS_REQ_HDR_REQ_ID.
   IF SY-SUBRC = 0.
     CASE GS_GEN-BP_TYPE.
       WHEN '1'.
-        GV_GEN-NAME1 = GS_GEN-FIRST_NAME.
-        GV_GEN-NAME2 = GS_GEN-LAST_NAME.
+        GV_NAME1 = GS_GEN-FIRST_NAME.
+        GV_NAME2 = GS_GEN-LAST_NAME.
       WHEN OTHERS.
-        GV_GEN-NAME1 = GS_GEN-NAME1.
-        GV_GEN-NAME2 = GS_GEN-NAME2.
+        GV_NAME1 = GS_GEN-NAME1.
+        GV_NAME2 = GS_GEN-NAME2.
     ENDCASE.
   ENDIF.
+
+  SELECT A~LANGU AS SPRAS,
+         B~LAISO
+   FROM ZCUST_BP_STG_GEN AS A
+    LEFT JOIN T002 AS B ON B~SPRAS = A~LANGU
+    INTO CORRESPONDING FIELDS OF TABLE @GT_LANGU
+    WHERE A~REQ_ID = @I_GS_REQ_HDR_REQ_ID.
+
+    GS_LANGUA = GS_LANGU-LAISO.
 
   SELECT SINGLE *
   FROM ZCUST_BP_STG_FI
@@ -3928,16 +4135,30 @@ FORM DISPLAY_REQ_INF  USING    I_GS_REQ_HDR_REQ_ID.
   INTO  @GS_CR
   WHERE REQ_ID = @I_GS_REQ_HDR_REQ_ID.
 
+  IF GS_REQ_HDR-BP_NUMBER IS NOT INITIAL.
+    CALL FUNCTION 'UKM_GET_COMMTS_RULEBASED'
+  EXPORTING
+    i_partner = GS_REQ_HDR-BP_NUMBER
+    i_segment = GS_CR-SEGMENT
+  IMPORTING
+    e_commitments_amount = GV_CR-CRE_EXPO
+    e_exposure_percent   = GV_CR-UTILI
+  EXCEPTIONS
+    partner_not_found = 1
+    segment_not_found = 2.
+  ENDIF.
+
+  GV_CR-CRE_EXPO = GV_CR-CRE_EXPO * 100.
+
   CLEAR gt_tax.
-*  SELECT ALAND AS TALND,
-*         TATYP,
-*         TAXKD
-*  FROM ZCUST_BP_STG_TAX
-*  INTO CORRESPONDING FIELDS OF TABLE @GT_OUTPUT_TAX
-*  WHERE REQ_ID = @I_GS_REQ_HDR_REQ_ID.
+  SELECT *
+  FROM ZCUST_BP_STG_TAX
+  INTO TABLE @GT_TAX
+  WHERE REQ_ID = @I_GS_REQ_HDR_REQ_ID.
 
   SELECT DISTINCT
-         A~ALAND AS TALND,
+         A~REQ_ID,
+         A~ALAND,
          B~LANDX,
          A~TATYP,
          C~VTEXT,
@@ -4001,41 +4222,1093 @@ FORM LOAD_SEGMENT .
   SORT GT_CRM_SGM BY CREDIT_SGMNT_TXT.
 ENDFORM.
 *&---------------------------------------------------------------------*
-*&      CLASS zcl_fa25sap07_mon_handler DEFINITION
+*& Form VALIDATE_OUTPUT_TAX
 *&---------------------------------------------------------------------*
-CLASS zcl_fa25sap07_mon_handler DEFINITION.
-  PUBLIC SECTION.
-    CLASS-METHODS:
-      handle_double_click
-        FOR EVENT double_click OF cl_gui_alv_grid
-        IMPORTING e_row e_column.
-ENDCLASS.
+*& text
 *&---------------------------------------------------------------------*
-*&      CLASS zcl_fa25sap07_mon_handler IMPLEMENTATION
-*&---------------------------------------------------------------------*
-CLASS zcl_fa25sap07_mon_handler IMPLEMENTATION.
-  METHOD handle_double_click.
+FORM VALIDATE_OUTPUT_TAX .
+  DATA(lv_error_line) = sy-tabix.
+  SELECT SINGLE VTEXT
+  FROM TSKDT
+  INTO @GS_OUTPUT_TAX-TTEXT
+  WHERE TAXKD = @GS_OUTPUT_TAX-TAXKD
+    AND TATYP = @GS_OUTPUT_TAX-TATYP
+    AND SPRAS = @SY-LANGU.
 
-    DATA ls_row TYPE ty_mon_0401.
+  IF SY-SUBRC <> 0.
+    SET CURSOR FIELD 'GS_OUTPUT_TAX-TAXKD' LINE lv_error_line.
+    MESSAGE E019(ZCRP_MSG) WITH GS_OUTPUT_TAX-TAXKD GS_OUTPUT_TAX-TATYP.
+  ENDIF.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form handle_button_click
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM HANDLE_BUTTON_CLICK .
+  DATA: lt_rows TYPE lvc_t_roid,
+        ls_row  TYPE lvc_s_roid.
 
-    READ TABLE gt_mon_0401 INTO ls_row INDEX e_row-index.
-    IF sy-subrc <> 0.
-      MESSAGE 'Invalid row selected' TYPE 'I'.
-      RETURN.
+  CALL METHOD go_grid_01->get_selected_rows
+    IMPORTING
+      et_row_no = lt_rows.
+
+  IF lt_rows IS INITIAL.
+    MESSAGE E045(ZCRP_MSG).
+    EXIT.
+  ENDIF.
+
+  READ TABLE lt_rows INTO ls_row INDEX 1.
+
+  READ TABLE gt_REQ_HDR INTO DATA(ls_data) INDEX ls_row-row_id.
+  IF sy-subrc = 0.
+    GS_REQ_HDR-REQ_ID = ls_data-REQ_ID.
+    PERFORM GET_LOG_BY_REQID.
+    IF SY-SUBRC = 0.
+      PERFORM REFRESH_ALV_LOG.
+      CALL SCREEN 411.
+    ENDIF.
+  ENDIF.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form GET_LOG_BY_REQID
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM GET_LOG_BY_REQID .
+  clear: gt_log_all[].
+
+  SELECT *
+    FROM zcust_bp_cha_log
+    WHERE REQ_ID = @GS_REQ_HDR-REQ_ID
+*    ORDER BY change_date DESCENDING, change_time DESCENDING
+    INTO TABLE @gt_log_all.
+
+  IF gt_log_all IS INITIAL.
+    MESSAGE S046(ZCRP_MSG) DISPLAY LIKE 'E'.
+  ENDIF.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form popup_info
+*&---------------------------------------------------------------------*
+FORM POPUP_INFO USING IV_TITLE TYPE CHAR80
+                      IV_TEXT  TYPE STRING.
+
+  DATA: LT_TEXT TYPE TABLE OF CHAR255,
+        LV_LINE TYPE CHAR255.
+
+  "Tách chuỗi dài thành các dòng (dựa trên xuống dòng hoặc tự cắt mỗi 80 ký tự)
+  SPLIT IV_TEXT AT CL_ABAP_CHAR_UTILITIES=>NEWLINE INTO TABLE LT_TEXT.
+  IF LT_TEXT IS INITIAL.
+    WHILE STRLEN( IV_TEXT ) > 0.
+      LV_LINE = IV_TEXT(80).
+      APPEND LV_LINE TO LT_TEXT.
+      SHIFT IV_TEXT BY 80 PLACES LEFT.
+    ENDWHILE.
+  ENDIF.
+
+  CALL FUNCTION 'POPUP_WITH_TABLE_DISPLAY'
+    EXPORTING
+      ENDPOS_COL   = 120
+      ENDPOS_ROW   = 10
+      STARTPOS_COL = 10
+      STARTPOS_ROW = 5
+      TITLETEXT    = IV_TITLE
+    TABLES
+      VALUETAB     = LT_TEXT
+    EXCEPTIONS
+      OTHERS       = 1.
+
+ENDFORM.
+*---------------------------------------------------------------------*
+*  Popup hiển thị lỗi bằng ALV LIST DISPLAY
+*---------------------------------------------------------------------*
+FORM popup_validation_errors
+  USING iv_type TYPE c
+        it_err  TYPE zcl_fa25sap07_validator=>ty_error_tab.
+
+  TYPES: BEGIN OF ty_err,
+           field   TYPE char40,
+           message TYPE char255,
+         END OF ty_err.
+
+  DATA: lt_display TYPE STANDARD TABLE OF ty_err,
+        ls_display TYPE ty_err.
+
+  LOOP AT it_err INTO DATA(ls_err).
+    ls_display-field   = ls_err-field.
+    ls_display-message = ls_err-message.
+    APPEND ls_display TO lt_display.
+  ENDLOOP.
+
+  IF lt_display IS INITIAL.
+    ls_display-field   = 'INFO'.
+    ls_display-message = |No errors for { iv_type }.|.
+    APPEND ls_display TO lt_display.
+  ENDIF.
+
+  DATA: lt_fcat TYPE slis_t_fieldcat_alv,
+        ls_fcat TYPE slis_fieldcat_alv.
+
+  CLEAR ls_fcat.
+  ls_fcat-fieldname = 'FIELD'.
+  ls_fcat-seltext_m = 'Field'.
+  ls_fcat-outputlen = 20.
+  APPEND ls_fcat TO lt_fcat.
+
+  CLEAR ls_fcat.
+  ls_fcat-fieldname = 'MESSAGE'.
+  ls_fcat-seltext_m = 'Error Message'.
+  ls_fcat-outputlen = 200.
+  APPEND ls_fcat TO lt_fcat.
+
+  CALL FUNCTION 'REUSE_ALV_LIST_DISPLAY'
+    EXPORTING
+      i_callback_program     = sy-repid
+      i_screen_start_column  = 10
+      i_screen_start_line    = 4
+      i_screen_end_column    = 180
+      i_screen_end_line      = 20
+      it_fieldcat            = lt_fcat
+      i_save                 = ' '
+    TABLES
+      t_outtab               = lt_display
+    EXCEPTIONS
+      program_error          = 1
+      OTHERS                 = 2.
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form refresh_alv
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM REFRESH_ALV .
+   IF go_grid_01 IS BOUND.
+    go_grid_01->refresh_table_display( ).
+  ENDIF.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form REFRESH_ALV_LOG
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM REFRESH_ALV_LOG .
+  IF GO_ALV_LOG IS BOUND.
+    GO_ALV_LOG->refresh_table_display( ).
+  ENDIF.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form SET_CHECK_RULE_DROPDOWN
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM SET_CHECK_RULE_DROPDOWN .
+  DATA: LT_dynp_values TYPE VRM_VALUES,
+        LT_dynp_value  TYPE VRM_VALUE.
+
+  PERFORM GET_CHECK_RULE_DATA.
+
+  REFRESH LT_dynp_values.
+
+  LOOP AT GT_CHECK_RULE INTO GS_CHECK_RULE.
+    CLEAR LT_dynp_value.
+    LT_dynp_value-KEY  = GS_CHECK_RULE-CHECK_RULE.
+    LT_dynp_value-TEXT = GS_CHECK_RULE-CHECK_RULE_TXT.
+    APPEND LT_dynp_value TO LT_dynp_values.
+  ENDLOOP.
+
+  CALL FUNCTION 'VRM_SET_VALUES'
+    EXPORTING
+      ID              = 'GS_CR-CHECK_RULE'
+      VALUES          = LT_dynp_values
+    EXCEPTIONS
+      ID_ILLEGAL_NAME = 1
+      OTHERS          = 2.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form GET_CHECK_RULE_DATA
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM GET_CHECK_RULE_DATA .
+  SELECT CHECK_RULE, CHECK_RULE_TXT
+  FROM UKM_CHCK_RULE0T
+  INTO CORRESPONDING FIELDS OF TABLE @GT_CHECK_RULE
+  WHERE LANGU = @SY-LANGU.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form SET_CRE_GRP_DROPDOWN
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM SET_CRE_GRP_DROPDOWN .
+   DATA: LT_dynp_values TYPE VRM_VALUES,
+        LT_dynp_value  TYPE VRM_VALUE.
+
+  PERFORM GET_CRE_GRP_DATA.
+
+  REFRESH LT_dynp_values.
+
+  LOOP AT GT_CREDIT_GROUP INTO GS_CREDIT_GROUP.
+    CLEAR LT_dynp_value.
+    LT_dynp_value-KEY  = GS_CREDIT_GROUP-CRED_GROUP.
+    LT_dynp_value-TEXT = GS_CREDIT_GROUP-CRED_GROUP_TXT.
+    APPEND LT_dynp_value TO LT_dynp_values.
+  ENDLOOP.
+
+  CALL FUNCTION 'VRM_SET_VALUES'
+    EXPORTING
+      ID              = 'GS_CR-CREDIT_GROUP'
+      VALUES          = LT_dynp_values
+    EXCEPTIONS
+      ID_ILLEGAL_NAME = 1
+      OTHERS          = 2.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form GET_CRE_GRP_DATA
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM GET_CRE_GRP_DATA .
+  SELECT CRED_GROUP, CRED_GROUP_TXT
+  FROM UKM_CUST_GRP0T
+  INTO CORRESPONDING FIELDS OF TABLE @GT_CREDIT_GROUP
+  WHERE LANGU = @SY-LANGU.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form VALIDATE_302
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM VALIDATE_302 .
+  DATA: ls_dd07v type dd07v,
+        lv_kztlf like dd07l-domvalue_l.
+
+  IF GS_SA-VKORG IS NOT INITIAL.
+    SELECT SINGLE * FROM ZCRP_WF_APPR
+    INTO @DATA(LS_VKORG)
+    WHERE VKORG = @GS_SA-VKORG.
+
+    IF SY-SUBRC <> 0.
+      SET CURSOR FIELD 'GS_SA-VKORG' .
+      MESSAGE E028(ZCRP_MSG) WITH GS_SA-VKORG.
+    ENDIF.
+  ENDIF.
+
+  IF GS_SA-VTWEG IS NOT INITIAL.
+    SELECT SINGLE * FROM ZCRP_WF_APPR
+    INTO @DATA(LS_VTWEG)
+    WHERE VTWEG = @GS_SA-VTWEG.
+
+    IF SY-SUBRC <> 0.
+      SET CURSOR FIELD 'GS_SA-VTWEG' .
+      MESSAGE E029(ZCRP_MSG) WITH GS_SA-VTWEG GS_SA-VKORG.
+    ENDIF.
+  ENDIF.
+
+  IF GS_SA-SPART IS NOT INITIAL.
+    SELECT SINGLE * FROM ZCRP_WF_APPR
+    INTO @DATA(LS_SPART)
+    WHERE SPART = @GS_SA-SPART.
+
+    IF SY-SUBRC <> 0.
+      SET CURSOR FIELD 'GS_SA-SPART' .
+      MESSAGE E030(ZCRP_MSG) WITH GS_SA-SPART GS_SA-VKORG.
+    ENDIF.
+  ENDIF.
+
+  IF GS_SA-BZIRK IS NOT INITIAL.
+    select single bztxt
+      from t171t
+      into @GV_BZIRK
+    where spras = @sy-langu
+      and bzirk = @GS_SA-BZIRK.
+
+   IF SY-SUBRC <> 0.
+     SET CURSOR FIELD 'GS_SA-BZIRK'.
+     MESSAGE E053(ZCRP_MSG) WITH GS_SA-BZIRK.
+   ENDIF.
+  ENDIF.
+
+  IF GS_SA-KDGRP IS NOT INITIAL.
+    select single ktext
+      from t151t
+      into @GV_KDGRP
+    where spras = @sy-langu
+      and kdgrp = @GS_SA-KDGRP.
+
+    IF SY-SUBRC <> 0.
+      SET CURSOR FIELD 'GS_SA-KDGRP'.
+      MESSAGE E054(ZCRP_MSG) WITH GS_SA-KDGRP.
+    ENDIF.
+  ENDIF.
+
+  IF GS_SA-VKBUR IS NOT INITIAL.
+    select single BEZEI
+      from TVKBT
+      into @GV_SALES_OFFICE
+    where spras = @sy-langu
+      and VKBUR = @GS_SA-VKBUR.
+
+    IF SY-SUBRC <> 0.
+      SET CURSOR FIELD 'GS_SA-VKBUR'.
+      MESSAGE E055(ZCRP_MSG) WITH GS_SA-VKBUR.
+    ENDIF.
+  ENDIF.
+
+  IF GS_SA-WAERS IS NOT INITIAL.
+    SELECT SINGLE LTEXT
+      FROM TCURT
+      INTO @GV_CURRENCY
+      WHERE SPRAS = @SY-LANGU
+        AND WAERS = @GS_SA-WAERS.
+
+    IF SY-SUBRC <> 0.
+      SET CURSOR FIELD 'GS_SA-WAERS'.
+      MESSAGE E056(ZCRP_MSG) WITH GS_SA-WAERS.
+    ENDIF.
+  ENDIF.
+
+  IF GS_SA-KALKS IS NOT INITIAL.
+    SELECT SINGLE VTEXT
+      FROM TVKDT
+      INTO @GV_CUST_PRICE
+      WHERE SPRAS = @SY-LANGU
+        AND KALKS = @GS_SA-KALKS.
+
+    IF SY-SUBRC <> 0.
+      SET CURSOR FIELD 'GS_SA-KALKS'.
+      MESSAGE E057(ZCRP_MSG) WITH GS_SA-KALKS.
+    ENDIF.
+  ENDIF.
+
+  IF GS_SA-LPRIO IS NOT INITIAL.
+    SELECT SINGLE BEZEI
+      FROM TPRIT
+      INTO @GV_DELI_PRIO
+      WHERE SPRAS = @SY-LANGU
+        AND LPRIO = @GS_SA-LPRIO.
+
+    IF SY-SUBRC <> 0.
+      SET CURSOR FIELD 'GS_SA-LPRIO'.
+      MESSAGE E058(ZCRP_MSG) WITH GS_SA-LPRIO.
+    ENDIF.
+  ENDIF.
+
+  IF GS_SA-VWERK IS NOT INITIAL.
+    SELECT SINGLE NAME1
+      FROM T001W
+      INTO @GV_PLANT
+      WHERE WERKS = @GS_SA-VWERK.
+
+    IF SY-SUBRC <> 0.
+      SET CURSOR FIELD 'GS_SA-VWERK'.
+      MESSAGE E059(ZCRP_MSG) WITH GS_SA-VWERK.
+    ENDIF.
+  ENDIF.
+
+  IF GS_SA-VSBED IS NOT INITIAL.
+    SELECT SINGLE VTEXT
+      FROM TVSBT
+      INTO @GV_SHPNG_CON
+      WHERE VSBED = @GS_SA-VSBED
+        AND SPRAS = @SY-LANGU.
+
+    IF SY-SUBRC <> 0.
+      SET CURSOR FIELD 'GS_SA-VSBED'.
+      MESSAGE E060(ZCRP_MSG) WITH GS_SA-VSBED.
+    ENDIF.
+  ENDIF.
+
+  IF GS_SA-KZTLF IS NOT INITIAL.
+    lv_kztlf = GS_SA-KZTLF.
+    CALL FUNCTION 'DD_DOMVALUE_TEXT_GET'
+      EXPORTING
+        DOMNAME             = 'KZTLF'
+        VALUE               = lv_kztlf
+       LANGU                = SY-LANGU
+     IMPORTING
+       DD07V_WA            = ls_dd07v.
+    GV_PART_DLI = ls_dd07v-ddtext.
+  ELSEIF GS_SA-KZTLF IS INITIAL.
+    GV_PART_DLI = TEXT-027.
+  ENDIF.
+
+  IF GV_PART_DLI IS INITIAL.
+      SET CURSOR FIELD 'GS_SA-KZTLF'.
+      MESSAGE E061(ZCRP_MSG) WITH lv_kztlf.
+  ENDIF.
+
+  IF GS_SA-INCO1 IS NOT INITIAL.
+    select single bezei
+      from tinct
+      into gv_incoterm
+      where spras = sy-langu
+        and inco1 = GS_SA-inco1.
+
+    IF SY-SUBRC <> 0.
+      SET CURSOR FIELD 'GS_SA-INCO1'.
+      MESSAGE E062(ZCRP_MSG) WITH GS_SA-INCO1.
+    ENDIF.
+  ENDIF.
+
+  IF GS_SA-ZTERM IS NOT INITIAL.
+    SELECT SINGLE VTEXT
+      FROM TVZBT
+      INTO GV_ZTERM
+      WHERE SPRAS = SY-LANGU
+        AND ZTERM = GS_SA-ZTERM.
+
+    IF SY-SUBRC <> 0.
+      SET CURSOR FIELD 'GS_SA-ZTERM'.
+      MESSAGE E063(ZCRP_MSG) WITH GS_SA-ZTERM.
+    ENDIF.
+  ENDIF.
+
+  IF GS_SA-KTGRD IS NOT INITIAL.
+    SELECT SINGLE VTEXT
+      FROM TVKTT
+      INTO GV_ACC_ASSM
+      WHERE SPRAS = SY-LANGU
+        AND KTGRD = GS_SA-KTGRD.
+
+    IF SY-SUBRC <> 0.
+      SET CURSOR FIELD 'GS_SA-KTGRD'.
+      MESSAGE E064(ZCRP_MSG) WITH GS_SA-KTGRD.
+    ENDIF.
+  ENDIF.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form F4_KDGRP
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM F4_KDGRP .
+  TYPES: BEGIN OF LTY_CUSTOMER_GRP,
+            KDGRP TYPE t151t-kdgrp,
+            KTEXT TYPE t151t-ktext,
+         END OF LTY_CUSTOMER_GRP.
+    DATA: LT_KDGRP TYPE STANDARD TABLE OF LTY_CUSTOMER_GRP.
+*          LS_KDGRP TYPE t151t.
+
+    SELECT KDGRP, KTEXT
+      FROM T151T
+      INTO CORRESPONDING FIELDS OF TABLE @LT_KDGRP
+      WHERE SPRAS = @SY-LANGU.
+
+    CALL FUNCTION 'F4IF_INT_TABLE_VALUE_REQUEST'
+      EXPORTING
+        RETFIELD               = 'KDGRP'
+        DYNPPROG               = SY-REPID
+        DYNPNR                 = SY-DYNNR
+        DYNPROFIELD            = 'GS_SA-KDGRP'
+        VALUE_ORG              = 'S'
+      TABLES
+        VALUE_TAB              = LT_KDGRP
+     EXCEPTIONS
+       PARAMETER_ERROR        = 1.
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form F4_KALKS
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM F4_KALKS .
+  TYPES: BEGIN OF LTY_KALKS,
+          KALKS TYPE TVKDT-KALKS,
+          VTEXT TYPE TVKDT-VTEXT,
+         END OF LTY_KALKS.
+
+  DATA: LT_KALKS TYPE STANDARD TABLE OF LTY_KALKS.
+
+  SELECT KALKS, VTEXT
+    FROM TVKDT
+    INTO CORRESPONDING FIELDS OF TABLE @LT_KALKS
+    WHERE SPRAS = @SY-LANGU.
+
+  CALL FUNCTION 'F4IF_INT_TABLE_VALUE_REQUEST'
+      EXPORTING
+        RETFIELD               = 'KALKS'
+        DYNPPROG               = SY-REPID
+        DYNPNR                 = SY-DYNNR
+        DYNPROFIELD            = 'GS_SA-KALKS'
+        VALUE_ORG              = 'S'
+      TABLES
+        VALUE_TAB              = LT_KALKS
+     EXCEPTIONS
+       PARAMETER_ERROR        = 1.
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form F4_DELIVERING_PLANT
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM F4_DELIVERING_PLANT .
+  TYPES: BEGIN OF LTY_DELIVERING_PLANT,
+          VKORG TYPE VKORG,
+          VTWEG TYPE VTWEG,
+          WERKS TYPE T001W-WERKS,
+          NAME1 TYPE T001W-NAME1,
+         END OF LTY_DELIVERING_PLANT.
+
+  DATA: lt_delivering_plant TYPE TABLE OF LTY_DELIVERING_PLANT,
+        lt_plant_name TYPE TABLE OF LTY_DELIVERING_PLANT.
+
+  field-symbols:
+    <fs_delivering_plant> type LTY_DELIVERING_PLANT,
+    <fs_plant_name>       type LTY_DELIVERING_PLANT.
+
+
+  if GS_SA-VKORG is not initial and GS_SA-VTWEG is not initial.
+    select * from tvkwz
+      into corresponding fields of table @lt_delivering_plant
+      where vkorg = @GS_SA-VKORG
+        and vtweg = @GS_SA-VTWEG.
+  else.
+    select * from tvkwz
+      into corresponding fields of table lt_delivering_plant.
+  endif.
+
+  if sy-subrc = 0.
+    select werks name1
+      from t001w into corresponding fields of table lt_plant_name
+      for all entries in lt_delivering_plant where werks = lt_delivering_plant-werks.
+    if sy-subrc = 0.
+      loop at lt_delivering_plant assigning <fs_delivering_plant>.
+        read table lt_plant_name with key werks = <fs_delivering_plant>-werks assigning <fs_plant_name>.
+        if sy-subrc = 0.
+          <fs_delivering_plant>-name1 = <fs_plant_name>-name1.
+        endif.
+      endloop.
+    endif.
+  endif.
+
+  check lt_delivering_plant is not initial.
+
+  sort lt_delivering_plant ascending.
+  delete adjacent duplicates from lt_delivering_plant.
+
+  CALL FUNCTION 'F4IF_INT_TABLE_VALUE_REQUEST'
+      EXPORTING
+        RETFIELD               = 'WERKS'
+        DYNPPROG               = SY-REPID
+        DYNPNR                 = SY-DYNNR
+        DYNPROFIELD            = 'GS_SA-VWERK'
+        VALUE_ORG              = 'S'
+      TABLES
+        VALUE_TAB              = lt_delivering_plant
+     EXCEPTIONS
+       PARAMETER_ERROR        = 1.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form F4_SALES_DISTRICT
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM F4_SALES_DISTRICT .
+  TYPES: BEGIN OF LTY_SALES_DISTRICT,
+            BZIRK TYPE t171t-BZIRK,
+            BZTXT TYPE t171t-BZTXT,
+         END OF LTY_SALES_DISTRICT.
+    DATA: LT_BZIRK TYPE STANDARD TABLE OF LTY_SALES_DISTRICT.
+*          LS_KDGRP TYPE t151t.
+
+    SELECT BZIRK, BZTXT
+      FROM T171T
+      INTO CORRESPONDING FIELDS OF TABLE @LT_BZIRK
+      WHERE SPRAS = @SY-LANGU.
+
+    CALL FUNCTION 'F4IF_INT_TABLE_VALUE_REQUEST'
+      EXPORTING
+        RETFIELD               = 'BZIRK'
+        DYNPPROG               = SY-REPID
+        DYNPNR                 = SY-DYNNR
+        DYNPROFIELD            = 'GS_SA-BZIRK'
+        VALUE_ORG              = 'S'
+      TABLES
+        VALUE_TAB              = LT_BZIRK
+     EXCEPTIONS
+       PARAMETER_ERROR        = 1.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form F4_SALES_OFFICE
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM F4_SALES_OFFICE .
+  TYPES: BEGIN OF LTY_SALES_OFFICE,
+            VKBUR TYPE TVKBT-VKBUR,
+            BEZEI TYPE TVKBT-BEZEI,
+         END OF LTY_SALES_OFFICE.
+    DATA: LT_SALES_OFFICE TYPE STANDARD TABLE OF LTY_SALES_OFFICE.
+*          LS_KDGRP TYPE t151t.
+
+    SELECT VKBUR, BEZEI
+      FROM TVKBT
+      INTO CORRESPONDING FIELDS OF TABLE @LT_SALES_OFFICE
+      WHERE SPRAS = @SY-LANGU.
+
+    CALL FUNCTION 'F4IF_INT_TABLE_VALUE_REQUEST'
+      EXPORTING
+        RETFIELD               = 'VKBUR'
+        DYNPPROG               = SY-REPID
+        DYNPNR                 = SY-DYNNR
+        DYNPROFIELD            = 'GS_SA-VKBUR'
+        VALUE_ORG              = 'S'
+      TABLES
+        VALUE_TAB              = LT_SALES_OFFICE
+     EXCEPTIONS
+       PARAMETER_ERROR        = 1.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form F4_SHPNG_CON
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM F4_SHPNG_CON .
+  TYPES: BEGIN OF LTY_SHPNG_CON,
+            VSBED TYPE TVSBT-VSBED,
+            VTEXT TYPE TVSBT-VTEXT,
+         END OF LTY_SHPNG_CON.
+    DATA: LT_SHPNG_CON TYPE STANDARD TABLE OF LTY_SHPNG_CON.
+*          LS_KDGRP TYPE t151t.
+
+    SELECT VSBED, VTEXT
+      FROM TVSBT
+      INTO CORRESPONDING FIELDS OF TABLE @LT_SHPNG_CON
+      WHERE SPRAS = @SY-LANGU.
+
+    CALL FUNCTION 'F4IF_INT_TABLE_VALUE_REQUEST'
+      EXPORTING
+        RETFIELD               = 'VSBED'
+        DYNPPROG               = SY-REPID
+        DYNPNR                 = SY-DYNNR
+        DYNPROFIELD            = 'GS_SA-VSBED'
+        VALUE_ORG              = 'S'
+      TABLES
+        VALUE_TAB              = LT_SHPNG_CON
+     EXCEPTIONS
+       PARAMETER_ERROR        = 1.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form F4_INCOTERM
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM F4_INCOTERM .
+  TYPES: BEGIN OF LTY_INCO,
+            INCO1 TYPE TINCT-INCO1,
+            BEZEI TYPE TINCT-BEZEI,
+         END OF LTY_INCO.
+    DATA: LT_INCO TYPE STANDARD TABLE OF LTY_INCO.
+*          LS_KDGRP TYPE t151t.
+
+    SELECT INCO1, BEZEI
+      FROM TINCT
+      INTO CORRESPONDING FIELDS OF TABLE @LT_INCO
+      WHERE SPRAS = @SY-LANGU.
+
+    CALL FUNCTION 'F4IF_INT_TABLE_VALUE_REQUEST'
+      EXPORTING
+        RETFIELD               = 'INCO1'
+        DYNPPROG               = SY-REPID
+        DYNPNR                 = SY-DYNNR
+        DYNPROFIELD            = 'GS_SA-INCO1'
+        VALUE_ORG              = 'S'
+      TABLES
+        VALUE_TAB              = LT_INCO
+     EXCEPTIONS
+       PARAMETER_ERROR        = 1.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form F4_ACC_ASSM
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM F4_ACC_ASSM .
+  TYPES: BEGIN OF LTY_ACC_ASSM,
+            KTGRD TYPE TVKTT-KTGRD,
+            VTEXT TYPE TVKTT-VTEXT,
+         END OF LTY_ACC_ASSM.
+    DATA: LT_ACC_ASSM TYPE STANDARD TABLE OF LTY_ACC_ASSM.
+*          LS_KDGRP TYPE t151t.
+
+    SELECT KTGRD, VTEXT
+      FROM TVKTT
+      INTO CORRESPONDING FIELDS OF TABLE @LT_ACC_ASSM
+      WHERE SPRAS = @SY-LANGU.
+
+    CALL FUNCTION 'F4IF_INT_TABLE_VALUE_REQUEST'
+      EXPORTING
+        RETFIELD               = 'KTGRD'
+        DYNPPROG               = SY-REPID
+        DYNPNR                 = SY-DYNNR
+        DYNPROFIELD            = 'GS_SA-KTGRD'
+        VALUE_ORG              = 'S'
+      TABLES
+        VALUE_TAB              = LT_ACC_ASSM
+     EXCEPTIONS
+       PARAMETER_ERROR        = 1.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form F4_TAX_CLASS
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM F4_TAX_CLASS .
+  TYPES:
+  BEGIN OF lty_tskd_hlp,
+    taxkd TYPE tskd-taxkd,
+    vtext TYPE tskdt-vtext,
+  END OF lty_tskd_hlp.
+
+  DATA:
+        lt_field      TYPE TABLE OF dynpread,
+        lt_tskd_hlp   TYPE TABLE OF lty_tskd_hlp,
+        lt_tskd       TYPE TABLE OF tskd,
+        lt_tskdt      TYPE TABLE OF tskdt,
+        lt_return_tab TYPE TABLE OF ddshretval,
+        ls_field      TYPE dynpread,
+        ls_tskd_hlp   LIKE LINE OF lt_tskd_hlp,
+        lv_line       TYPE I.
+
+  FIELD-symbols:
+  <field>    TYPE dynpread,
+  <tskd_hlp> TYPE lty_tskd_hlp,
+  <tskd>     TYPE tskd,
+  <tskdt>    TYPE tskdt.
+
+  GET CURSOR LINE lv_line.
+  ls_field-stepl     = lv_line.
+  ls_field-fieldname = 'GS_OUTPUT_TAX-TATYP'.
+  APPEND ls_field TO lt_field.
+
+  CALL FUNCTION 'DYNP_VALUES_READ'
+  EXPORTING
+    dyname     = SY-CPROG
+    dynumb     = SY-DYNNR
+  TABLES
+    dynpfields = lt_field
+  EXCEPTIONS
+    OTHERS     = 0.
+
+  READ TABLE lt_field ASSIGNING <field> INDEX 1.
+  CHECK <field>-fieldvalue IS NOT INITIAL.
+  SELECT * FROM tskd INTO TABLE lt_tskd
+  WHERE tatyp = <field>-fieldvalue.
+
+  LOOP AT lt_tskd ASSIGNING <tskd>.
+    MOVE-corresponding <tskd> TO ls_tskd_hlp.
+    APPEND ls_tskd_hlp TO lt_tskd_hlp.
+  ENDLOOP.
+
+  IF lt_tskd_hlp IS NOT INITIAL.
+* get text fields
+    SELECT * FROM tskdt INTO TABLE lt_tskdt
+    FOR ALL entries IN lt_tskd_hlp
+    WHERE taxkd = lt_tskd_hlp-taxkd
+    AND tatyp = <field>-fieldvalue
+    AND spras = sy-langu.
+
+    IF sy-subrc = 0.
+* text has been (partially) maintained in logon language
+      LOOP AT lt_tskd_hlp ASSIGNING  <tskd_hlp>.
+        READ TABLE lt_tskdt WITH KEY taxkd = <tskd_hlp>-taxkd
+        ASSIGNING <tskdt>.
+        IF sy-subrc = 0.
+          <tskd_hlp>-vtext = <tskdt>-vtext.
+        ENDIF.
+      ENDLOOP.
+    ENDIF.
+  ENDIF.
+
+  CALL FUNCTION 'F4IF_INT_TABLE_VALUE_REQUEST'
+  EXPORTING
+    retfield    = 'TAXKD'
+    dynpprog    = SY-REPID
+    dynpnr      = SY-DYNNR
+    dynprofield = 'GS_OUTPUT_TAX-TAXKD'
+    value_org   = 'S'
+  TABLES
+    value_tab   = lt_tskd_hlp
+    return_tab  = lt_return_tab
+  EXCEPTIONS
+    OTHERS      = 0.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form VALIDATE_304
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM VALIDATE_304 .
+  IF GS_CR-BLOCK_REASON IS NOT INITIAL.
+    SELECT SINGLE BLOCK_REASON_TXT
+      FROM UKM_BL_REASON0T
+      INTO GV_BLOCK_REA
+      WHERE BLOCK_REASON = GS_CR-BLOCK_REASON
+        AND LANGU        = SY-LANGU.
+
+    IF SY-SUBRC <> 0.
+      SET CURSOR FIELD 'GS_CR-BLOCK_REASON'.
+      MESSAGE E065(ZCRP_MSG) WITH GS_CR-BLOCK_REASON.
+    ENDIF.
+  ENDIF.
+
+  IF GS_CR-LIM_VAL_DATE_REQ IS NOT INITIAL.
+    IF GS_CR-LIM_VAL_DATE_REQ <= SY-DATUM.
+      SET CURSOR FIELD 'GS_CR-LIM_VAL_DATE_REQ'.
+      MESSAGE E068(ZCRP_MSG).
+    ENDIF.
+  ENDIF.
+
+  IF GS_CR-RESUBMISSION_ON IS NOT INITIAL.
+    IF GS_CR-RESUBMISSION_ON <= SY-DATUM.
+      SET CURSOR FIELD 'GS_CR-RESUBMISSION_ON'.
+      MESSAGE E069(ZCRP_MSG).
+    ENDIF.
+  ENDIF.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form F4_BLOCK_REASON
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM F4_BLOCK_REASON .
+  TYPES: BEGIN OF LTY_BLOCK_REA,
+            BLOCK_REASON TYPE UKM_BL_REASON0T-BLOCK_REASON,
+            BLOCK_REASON_TXT TYPE UKM_BL_REASON0T-BLOCK_REASON_TXT,
+         END OF LTY_BLOCK_REA.
+    DATA: LT_BLOCK_REA TYPE STANDARD TABLE OF LTY_BLOCK_REA.
+*          LS_KDGRP TYPE t151t.
+
+    SELECT BLOCK_REASON, BLOCK_REASON_TXT
+      FROM UKM_BL_REASON0T
+      INTO CORRESPONDING FIELDS OF TABLE @LT_BLOCK_REA
+      WHERE LANGU = @SY-LANGU.
+
+    CALL FUNCTION 'F4IF_INT_TABLE_VALUE_REQUEST'
+      EXPORTING
+        RETFIELD               = 'BLOCK_REASON'
+        DYNPPROG               = SY-REPID
+        DYNPNR                 = SY-DYNNR
+        DYNPROFIELD            = 'GS_CR-BLOCK_REASON'
+        VALUE_ORG              = 'S'
+      TABLES
+        VALUE_TAB              = LT_BLOCK_REA
+     EXCEPTIONS
+       PARAMETER_ERROR        = 1.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form HANDLE_REVISE_CLICK
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM HANDLE_REVISE_CLICK .
+  DATA: lt_rows TYPE lvc_t_roid,
+        ls_row  TYPE lvc_s_roid.
+
+  CALL METHOD go_grid_01->get_selected_rows
+    IMPORTING
+      et_row_no = lt_rows.
+
+  IF lt_rows IS INITIAL.
+    MESSAGE E045(ZCRP_MSG).
+    EXIT.
+  ENDIF.
+
+  READ TABLE lt_rows INTO ls_row INDEX 1.
+
+  READ TABLE gt_REQ_HDR INTO DATA(ls_data) INDEX ls_row-row_id.
+  IF sy-subrc = 0.
+    GS_REQ_HDR-REQ_ID = ls_data-REQ_ID.
+    GS_REQ_HDR-STATUS = ls_data-status.
+    IF GS_REQ_HDR-STATUS = 'REWORK'.
+      GD_SCREEN_MODE = GC_MODE_DISPLAY.
+      CLEAR: GV_OKCODE.
+      CALL SCREEN 300.
+    ELSE.
+      MESSAGE E066(ZCRP_MSG).
+    ENDIF.
+  ENDIF.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form HANDLE_CHECK_CRE_CLICK
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM HANDLE_CHECK_CRE_CLICK .
+  DATA: lt_rows TYPE lvc_t_roid,
+        ls_row  TYPE lvc_s_roid.
+
+  CALL METHOD go_grid_01->get_selected_rows
+    IMPORTING
+      et_row_no = lt_rows.
+
+  IF lt_rows IS INITIAL.
+    MESSAGE E045(ZCRP_MSG).
+    EXIT.
+  ENDIF.
+
+  READ TABLE lt_rows INTO ls_row INDEX 1.
+
+  READ TABLE gt_REQ_HDR INTO DATA(ls_data) INDEX ls_row-row_id.
+  IF SY-SUBRC = 0.
+    GS_REQ_HDR-REQ_ID = ls_data-REQ_ID.
+    GS_REQ_HDR-BP_NUMBER = LS_DATA-BP_NUMBER.
+    IF GS_REQ_HDR-BP_NUMBER IS NOT INITIAL.
+      SELECT SINGLE SEGMENT
+      INTO GS_CR-SEGMENT
+      FROM ZCUST_BP_STG_CR
+      WHERE REQ_ID = GS_REQ_HDR-REQ_ID.
+
+      SELECT SINGLE CHECK_RULE
+      INTO GS_CR-CHECK_RULE
+      FROM ZCUST_BP_STG_CR
+      WHERE REQ_ID = GS_REQ_HDR-REQ_ID.
+
+      PERFORM CREDIT_CHECK_SIMU.
+    ELSE.
+      MESSAGE E067(ZCRP_MSG).
     ENDIF.
 
-    IF ls_row-status <> 'REWORK'.
-      MESSAGE 'Only REWORK items can be opened.' TYPE 'I'.
-      RETURN.
-    ENDIF.
+  ENDIF.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form clear_screen_data
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM CLEAR_SCREEN_DATA .
+  CLEAR: GV_TABSTRIP-ACTIVETAB,
+         G_GV_TABSTRIP-PRESSED_TAB,
+         GS_GEN,
+         GV_NAME1,
+         GV_NAME2,
+         GS_FI,
+         GS_SA,
+         GS_REQ_HDR,
+         GS_CR,
+         GS_LANGUA,
+         GT_PARTNER_FUNC[],
+         GT_OUTPUT_TAX[].
 
-    "=== QUAN TRỌNG: Set mode + req_id y như đồng nghiệp bạn ===
-    GD_SCREEN_MODE = GC_MODE_DISPLAY.
-    GS_REQ_HDR-REQ_ID = ls_row-req_id.
+  CLEAR: GV_REGION_NAME, GV_CTRY_NAME, GV_COMP_NAME,
+         GV_BZIRK,       GV_KDGRP, GV_CURRENCY,
+         GV_CUST_PRICE, GV_DELI_PRIO, GV_PLANT,
+         GV_SHPNG_CON, GV_PART_DLI, GV_INCOTERM,
+         GV_ZTERM, GV_ACC_ASSM, GV_SALES_OFFICE.
 
-    MESSAGE |DEBUG CURRENT REQ = { GS_REQ_HDR-REQ_ID }| TYPE 'I'.
+  REFRESH: GT_PARTNER_FUNC,  GT_OUTPUT_TAX.
+  gv_data_loaded = abap_false.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form PRINT_BP
+*&---------------------------------------------------------------------*
+FORM print_bp .
 
-    CALL SCREEN 300.
+  DATA: lt_rows TYPE lvc_t_roid,
+        ls_row  TYPE lvc_s_roid,
+        lv_fm    TYPE rs38l_fnam.
 
-  ENDMETHOD.
-ENDCLASS.
+  CALL METHOD go_grid_01->get_selected_rows
+    IMPORTING
+      et_row_no = lt_rows.
+
+  IF lt_rows IS INITIAL.
+    MESSAGE e045(zcrp_msg).
+    EXIT.
+  ENDIF.
+
+  READ TABLE lt_rows INTO ls_row INDEX 1.
+
+  READ TABLE gt_req_hdr INTO DATA(ls_data) INDEX ls_row-row_id.
+  GS_REQ_HDR-REQ_ID = ls_data-REQ_ID.
+
+  IF GS_REQ_HDR-REQ_ID IS INITIAL.
+    MESSAGE e070(zcrp_msg).
+    EXIT.
+  ENDIF.
+
+  SELECT SINGLE bp_number
+    INTO @DATA(lv_bp)
+    FROM zcust_bp_req_hdr
+    WHERE req_id = @GS_REQ_HDR-REQ_ID.
+
+  IF sy-subrc <> 0 OR lv_bp IS INITIAL.
+    MESSAGE e071(zcrp_msg).
+    EXIT.
+  ENDIF.
+
+  CALL FUNCTION 'SSF_FUNCTION_MODULE_NAME'
+    EXPORTING
+      formname = 'ZCUSTOMER_INFORMATION_FORM'
+    IMPORTING
+      fm_name  = lv_fm
+    EXCEPTIONS
+      no_form            = 1
+      no_function_module = 2
+      OTHERS             = 3.
+
+  IF sy-subrc <> 0 OR lv_fm IS INITIAL.
+    MESSAGE e072(zcrp_msg).
+    EXIT.
+  ENDIF.
+
+  CALL FUNCTION lv_fm
+    EXPORTING
+      iv_bp = lv_bp
+    EXCEPTIONS
+      OTHERS = 1.
+
+  IF sy-subrc <> 0.
+    MESSAGE e073(zcrp_msg).
+  ENDIF.
+
+ENDFORM.
+*---------------------------------------------------------------------*
+* FORM DOWNLOAD_REGISTRATION_FORM
+*---------------------------------------------------------------------*
+FORM download_registration_form .
+
+  DATA: lv_fm TYPE rs38l_fnam.
+
+  CALL FUNCTION 'SSF_FUNCTION_MODULE_NAME'
+    EXPORTING
+      formname = 'ZCUSTOMER_REGISTRATION_FORM'
+    IMPORTING
+      fm_name  = lv_fm
+    EXCEPTIONS
+      no_form            = 1
+      no_function_module = 2
+      OTHERS             = 3.
+
+  IF sy-subrc <> 0 OR lv_fm IS INITIAL.
+    MESSAGE 'Customer Registration SmartForm not found or inactive.' TYPE 'E'.
+    EXIT.
+  ENDIF.
+
+  CALL FUNCTION lv_fm
+    EXCEPTIONS
+      formatting_error = 1
+      internal_error   = 2
+      send_error       = 3
+      user_canceled    = 4
+      OTHERS           = 5.
+
+  IF sy-subrc <> 0.
+    MESSAGE |SmartForm execution failed. SY-SUBRC = { sy-subrc }| TYPE 'E'.
+  ENDIF.
+
+ENDFORM.

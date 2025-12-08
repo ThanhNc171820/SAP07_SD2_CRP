@@ -8,7 +8,6 @@
     <SOBJ_NAME>LZFG_CRPI00</SOBJ_NAME>
     <SOBJ_NAME>LZFG_CRPT00</SOBJ_NAME>
     <SOBJ_NAME>LZFG_CRPTOP</SOBJ_NAME>
-    <SOBJ_NAME>LZFG_CRPU06</SOBJ_NAME>
     <SOBJ_NAME>SAPLZFG_CRP</SOBJ_NAME>
    </INCLUDES>
    <FUNCTIONS>
@@ -397,6 +396,51 @@
      </DOCUMENTATION>
     </item>
     <item>
+     <FUNCNAME>ZFM_CRP_CHA_LOG</FUNCNAME>
+     <REMOTE_CALL>R</REMOTE_CALL>
+     <SHORT_TEXT>FM to change log</SHORT_TEXT>
+     <IMPORT>
+      <RSIMP>
+       <PARAMETER>IV_REQ_ID</PARAMETER>
+       <TYP>ZEFA25_REQ_ID</TYP>
+      </RSIMP>
+      <RSIMP>
+       <PARAMETER>IV_ACTION</PARAMETER>
+       <TYP>ZEFA25_ACTION</TYP>
+      </RSIMP>
+      <RSIMP>
+       <PARAMETER>IV_USER</PARAMETER>
+       <TYP>SYUNAME</TYP>
+      </RSIMP>
+      <RSIMP>
+       <PARAMETER>IV_MESSAGE</PARAMETER>
+       <TYP>ZEFA25_MESS</TYP>
+      </RSIMP>
+     </IMPORT>
+     <DOCUMENTATION>
+      <RSFDO>
+       <PARAMETER>IV_REQ_ID</PARAMETER>
+       <KIND>P</KIND>
+       <STEXT>Request ID</STEXT>
+      </RSFDO>
+      <RSFDO>
+       <PARAMETER>IV_ACTION</PARAMETER>
+       <KIND>P</KIND>
+       <STEXT>Action of user</STEXT>
+      </RSFDO>
+      <RSFDO>
+       <PARAMETER>IV_USER</PARAMETER>
+       <KIND>P</KIND>
+       <STEXT>User Name</STEXT>
+      </RSFDO>
+      <RSFDO>
+       <PARAMETER>IV_MESSAGE</PARAMETER>
+       <KIND>P</KIND>
+       <STEXT>Message</STEXT>
+      </RSFDO>
+     </DOCUMENTATION>
+    </item>
+    <item>
      <FUNCNAME>ZFM_CRP_CREATE_BP</FUNCNAME>
      <REMOTE_CALL>R</REMOTE_CALL>
      <SHORT_TEXT>Create BP and Customer from Request</SHORT_TEXT>
@@ -431,6 +475,143 @@
        <PARAMETER>ET_RETURN</PARAMETER>
        <KIND>P</KIND>
        <STEXT>Return table</STEXT>
+      </RSFDO>
+     </DOCUMENTATION>
+    </item>
+    <item>
+     <FUNCNAME>ZZ_CRP_PUSH_NOTI_AFTER_ACTION</FUNCNAME>
+     <REMOTE_CALL>R</REMOTE_CALL>
+     <SHORT_TEXT>Noti</SHORT_TEXT>
+     <IMPORT>
+      <RSIMP>
+       <PARAMETER>IV_REQUESTER</PARAMETER>
+       <TYP>SYUNAME</TYP>
+      </RSIMP>
+      <RSIMP>
+       <PARAMETER>IV_REQUEST_ID</PARAMETER>
+       <TYP>ZZEL_REQ_ID</TYP>
+      </RSIMP>
+      <RSIMP>
+       <PARAMETER>IV_BP_NUMBER</PARAMETER>
+       <OPTIONAL>X</OPTIONAL>
+       <TYP>BU_PARTNER</TYP>
+      </RSIMP>
+      <RSIMP>
+       <PARAMETER>IV_ACTION</PARAMETER>
+       <TYP>STRING</TYP>
+      </RSIMP>
+      <RSIMP>
+       <PARAMETER>IV_AGENT_NAME</PARAMETER>
+       <TYP>PA0001-ENAME</TYP>
+      </RSIMP>
+     </IMPORT>
+     <EXPORT>
+      <RSEXP>
+       <PARAMETER>ES_RETURN</PARAMETER>
+       <TYP>BAPIRET2</TYP>
+      </RSEXP>
+     </EXPORT>
+     <EXCEPTION>
+      <RSEXC>
+       <EXCEPTION>SEND_FAILED</EXCEPTION>
+      </RSEXC>
+      <RSEXC>
+       <EXCEPTION>INVALID_PARAMETER</EXCEPTION>
+      </RSEXC>
+     </EXCEPTION>
+     <DOCUMENTATION>
+      <RSFDO>
+       <PARAMETER>IV_REQUESTER</PARAMETER>
+       <KIND>P</KIND>
+       <STEXT>User Name</STEXT>
+      </RSFDO>
+      <RSFDO>
+       <PARAMETER>IV_REQUEST_ID</PARAMETER>
+       <KIND>P</KIND>
+       <STEXT>Request ID Element</STEXT>
+      </RSFDO>
+      <RSFDO>
+       <PARAMETER>IV_BP_NUMBER</PARAMETER>
+       <KIND>P</KIND>
+       <STEXT>Business Partner Number</STEXT>
+      </RSFDO>
+      <RSFDO>
+       <PARAMETER>IV_ACTION</PARAMETER>
+       <KIND>P</KIND>
+      </RSFDO>
+      <RSFDO>
+       <PARAMETER>IV_AGENT_NAME</PARAMETER>
+       <KIND>P</KIND>
+       <STEXT>Formatted Name of Employee or Applicant</STEXT>
+      </RSFDO>
+      <RSFDO>
+       <PARAMETER>ES_RETURN</PARAMETER>
+       <KIND>P</KIND>
+       <STEXT>Return Parameter</STEXT>
+      </RSFDO>
+      <RSFDO>
+       <PARAMETER>SEND_FAILED</PARAMETER>
+       <KIND>X</KIND>
+       <STEXT>Failed to send notification</STEXT>
+      </RSFDO>
+      <RSFDO>
+       <PARAMETER>INVALID_PARAMETER</PARAMETER>
+       <KIND>X</KIND>
+       <STEXT>Invalid input parameter</STEXT>
+      </RSFDO>
+     </DOCUMENTATION>
+    </item>
+    <item>
+     <FUNCNAME>ZZ_CRP_SENDMAIL</FUNCNAME>
+     <REMOTE_CALL>R</REMOTE_CALL>
+     <SHORT_TEXT>Send mail</SHORT_TEXT>
+     <IMPORT>
+      <RSIMP>
+       <PARAMETER>IV_REQUEST_ID</PARAMETER>
+       <TYP>ZZEL_REQ_ID</TYP>
+      </RSIMP>
+      <RSIMP>
+       <PARAMETER>IV_REASON</PARAMETER>
+       <OPTIONAL>X</OPTIONAL>
+       <TYP>STRING</TYP>
+      </RSIMP>
+      <RSIMP>
+       <PARAMETER>IV_AGENT</PARAMETER>
+       <TYP>SYUNAME</TYP>
+      </RSIMP>
+      <RSIMP>
+       <PARAMETER>IV_REQUESTER</PARAMETER>
+       <TYP>SYUNAME</TYP>
+      </RSIMP>
+      <RSIMP>
+       <PARAMETER>IV_RESULT</PARAMETER>
+       <TYP>SWD_LINES-RETURNCODE</TYP>
+      </RSIMP>
+     </IMPORT>
+     <DOCUMENTATION>
+      <RSFDO>
+       <PARAMETER>IV_REQUEST_ID</PARAMETER>
+       <KIND>P</KIND>
+       <STEXT>Request ID Element</STEXT>
+      </RSFDO>
+      <RSFDO>
+       <PARAMETER>IV_REASON</PARAMETER>
+       <KIND>P</KIND>
+      </RSFDO>
+      <RSFDO>
+       <PARAMETER>IV_AGENT</PARAMETER>
+       <KIND>P</KIND>
+       <STEXT>User Name</STEXT>
+      </RSFDO>
+      <RSFDO>
+       <PARAMETER>IV_REQUESTER</PARAMETER>
+       <KIND>P</KIND>
+       <STEXT>User Name</STEXT>
+      </RSFDO>
+      <RSFDO>
+       <PARAMETER>IV_RESULT</PARAMETER>
+       <KIND>P</KIND>
+       <STEXT>Workflow Definition: Container Expression for Step Result</STEXT>
       </RSFDO>
      </DOCUMENTATION>
     </item>

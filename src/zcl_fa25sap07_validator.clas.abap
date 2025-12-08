@@ -230,6 +230,32 @@ CLASS ZCL_FA25SAP07_VALIDATOR IMPLEMENTATION.
       RETURN.
     ENDIF.
 
+    "=== Delivering Priority ===
+    IF iv_field = 'LPRIO'.
+
+      IF strlen( iv_value ) <> 2.
+        zcl_fa25sap07_validator=>add_error(
+          iv_reqid = iv_reqid
+          iv_field = iv_field
+          iv_msg   = |Delivery Priority "{ iv_value }" must be 2 digits (e.g., 01, 02).| ).
+        RETURN.
+      ENDIF.
+
+      SELECT SINGLE lprio
+        FROM tprio
+        WHERE lprio = @iv_value
+        INTO @DATA(lv_lprio).
+
+      IF sy-subrc <> 0.
+        zcl_fa25sap07_validator=>add_error(
+          iv_reqid = iv_reqid
+          iv_field = iv_field
+          iv_msg   = |Invalid Delivery Priority "{ iv_value }" not found in TPRIO.| ).
+      ENDIF.
+
+      RETURN.
+    ENDIF.
+
     "=== Delivering Plant ===
     IF iv_field = 'VWERK'.
       SELECT SINGLE werks
@@ -279,6 +305,34 @@ CLASS ZCL_FA25SAP07_VALIDATOR IMPLEMENTATION.
       RETURN.
     ENDIF.
 
+    "=== Terms of payment ===
+    IF iv_field = 'ZTERM'.
+      SELECT SINGLE zterm from t052 where zterm = @iv_value INTO @DATA(lv_zterm).
+        IF sy-subrc <> 0.
+          zcl_fa25sap07_validator=>add_error(
+            iv_reqid = iv_reqid iv_field = iv_field
+            iv_msg = |Invalid Terms of Payment "{ iv_value }" not found in T052.| ).
+        ENDIF.
+
+    ENDIF.
+
+    "=== Partial Delivery ===
+    IF iv_field = 'KZTLF'.
+      SELECT SINGLE domvalue_l
+        FROM dd07v
+        WHERE domname    = 'KZTLF'
+          AND ddlanguage = @sy-langu
+        INTO @DATA(lt_fix).
+      IF sy-subrc <> 0.
+        zcl_fa25sap07_validator=>add_error(
+          iv_reqid = iv_reqid
+          iv_field = iv_field
+          iv_msg   = |Invalid Partial Delivery flag "{ iv_value }" (allowed A/B/C/D only).| ).
+      ENDIF.
+
+      RETURN.
+    ENDIF.
+
     "=== CREDIT-SPECIFIC VALIDATIONS =======================================
 
     " For UKM Credit Rule Tables
@@ -311,6 +365,17 @@ CLASS ZCL_FA25SAP07_VALIDATOR IMPLEMENTATION.
       IF sy-subrc <> 0.
         add_error( iv_reqid = iv_reqid iv_field = iv_field
                    iv_msg = |Credit Group { iv_value } not found in UKM_CUST_GRP.| ).
+      ENDIF.
+      RETURN.
+    ENDIF.
+
+    IF iv_field = 'SEGMENT'.
+      SELECT SINGLE CREDIT_SGMNT FROM UKM_CRLT_RULE
+        WHERE CREDIT_SGMNT = @iv_value
+        INTO @DATA(lv_segment).
+      IF sy-subrc <> 0.
+        add_error( iv_reqid = iv_reqid iv_field = iv_field
+                   iv_msg = |Credit Segemnt { iv_value } not found in UKM_CRLT_RULE.| ).
       ENDIF.
       RETURN.
     ENDIF.
@@ -369,17 +434,72 @@ CLASS ZCL_FA25SAP07_VALIDATOR IMPLEMENTATION.
   endmethod.
 
 
-  method CHECK_SPECIAL.
-    "Use non-POSIX regex
-    DATA(lv_pattern) = '[^A-Za-z0-9 ._-]'.
-    FIND REGEX lv_pattern IN iv_value MATCH COUNT DATA(lv_cnt).
-    IF lv_cnt > 0.
-      zcl_fa25sap07_validator=>add_error(
+METHOD check_special.
+
+  DATA lv_value TYPE string.
+  lv_value = iv_value.
+
+  "-----------------------------------------------
+  " 0) Empty values are allowed (NOT required)
+  "-----------------------------------------------
+  IF lv_value IS INITIAL.
+    RETURN.
+  ENDIF.
+
+  "-----------------------------------------------
+  " 1) EMAIL VALIDATION
+  "-----------------------------------------------
+  IF iv_field = 'EMAIL'.
+
+    FIND REGEX '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'
+         IN lv_value MATCH COUNT DATA(lv_cnt_email).
+
+    IF lv_cnt_email = 0.
+      add_error(
         iv_reqid = iv_reqid
         iv_field = iv_field
-        iv_msg   = |Field { iv_field } contains invalid characters.| ).
+        iv_msg   = |Invalid email format.| ).
     ENDIF.
-  endmethod.
+
+    RETURN.
+  ENDIF.
+
+  "-----------------------------------------------
+  " 2) PHONE-TYPE FIELDS
+  "-----------------------------------------------
+  IF iv_field = 'MOB_NUMBER'
+   OR iv_field = 'TEL_NUMBER'
+   OR iv_field = 'FAX_NUMBER'.
+
+    " Allow only: 0-9 + - ( ) space
+    FIND REGEX '^[0-9+\-() ]+$'
+         IN lv_value MATCH COUNT DATA(lv_cnt_phone).
+
+    IF lv_cnt_phone = 0.
+      add_error(
+        iv_reqid = iv_reqid
+        iv_field = iv_field
+        iv_msg   = |{ iv_field } contains invalid characters.| ).
+    ENDIF.
+
+    RETURN.
+  ENDIF.
+
+
+  "-----------------------------------------------
+  " 3) GENERAL SPECIAL CHECK
+  "-----------------------------------------------
+  DATA(lv_pattern) = '[^A-Za-z0-9 ._()\-\/]'.
+
+  FIND REGEX lv_pattern IN lv_value MATCH COUNT DATA(lv_cnt).
+  IF lv_cnt > 0.
+    add_error(
+      iv_reqid = iv_reqid
+      iv_field = iv_field
+      iv_msg   = |Field { iv_field } contains invalid characters.| ).
+  ENDIF.
+
+ENDMETHOD.
 
 
   method GET_ERRORS.

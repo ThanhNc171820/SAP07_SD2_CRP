@@ -10,8 +10,16 @@ MODULE STATUS_0100 OUTPUT.
   SET PF-STATUS 'ZSTATUS_001'.
   SET TITLEBAR 'ZCRP_TITLE'.
 
-  GV_DATE_LOW = SY-DATUM.
-  GV_DATE_HIGH = SY-DATUM.
+  LOOP AT SCREEN.
+    IF SCREEN-GROUP1 = 'GR1'.
+      SCREEN-INPUT = 0.
+    ENDIF.
+    MODIFY SCREEN.
+  ENDLOOP.
+
+*  GV_CREATE_BY = SY-UNAME.
+*  GV_DATE_LOW  = SY-DATUM.
+*  GV_DATE_HIGH = SY-DATUM.
 
   PERFORM SETUP_LISTBOX.
 ENDMODULE.
@@ -23,9 +31,9 @@ ENDMODULE.
 MODULE STATUS_0200 OUTPUT.
   SET PF-STATUS 'ZSTATUS_002'.
   SET TITLEBAR 'ZMUP_TITLE'.
-  CALL METHOD cl_gui_cfw=>flush( ).
-  IF go_cc_main IS INITIAL.
-    PERFORM build_screen_0200.
+  CALL METHOD CL_GUI_CFW=>FLUSH( ).
+  IF GO_CC_MAIN IS INITIAL.
+    PERFORM BUILD_SCREEN_0200.
   ENDIF.
   PERFORM REFRESH_SUMMARY_HEADER.
 ENDMODULE.
@@ -34,18 +42,21 @@ ENDMODULE.
 *&SPWIZARD: SETS ACTIVE TAB
 MODULE GV_TABSTRIP_ACTIVE_TAB_SET OUTPUT.
   IF GV_TABSTRIP-ACTIVETAB IS INITIAL.
-    " Đặt tab 301 làm tab mặc định
+*     Đặt tab 301 làm tab mặc định
     GV_TABSTRIP-ACTIVETAB = C_GV_TABSTRIP-TAB1.
   ENDIF.
-  GV_TABSTRIP-ACTIVETAB = G_GV_TABSTRIP-PRESSED_TAB.
-  CASE G_GV_TABSTRIP-PRESSED_TAB.
+  IF G_GV_TABSTRIP-PRESSED_TAB IS NOT INITIAL.
+    GV_TABSTRIP-ACTIVETAB = G_GV_TABSTRIP-PRESSED_TAB.
+  ENDIF.
+*  CASE G_GV_TABSTRIP-PRESSED_TAB.
+  CASE GV_TABSTRIP-ACTIVETAB.
     WHEN C_GV_TABSTRIP-TAB1.
       G_GV_TABSTRIP-SUBSCREEN = '0301'.
     WHEN C_GV_TABSTRIP-TAB3.
       G_GV_TABSTRIP-SUBSCREEN = '0303'.
     WHEN C_GV_TABSTRIP-TAB2.
       G_GV_TABSTRIP-SUBSCREEN = '0302'.
-    WHEN C_GV_TABSTRIP-TAB2.
+    WHEN C_GV_TABSTRIP-TAB4.
       G_GV_TABSTRIP-SUBSCREEN = '0304'.
     WHEN OTHERS.
 *&SPWIZARD:      DO NOTHING
@@ -63,13 +74,22 @@ MODULE STATUS_0300 OUTPUT.
       SET PF-STATUS 'ZSTATUS_003'.
       SET TITLEBAR 'ZCRP_TITLE_CREATE'.
       IF GS_GEN-GROUPING IS INITIAL.
-         GS_GEN-GROUPING = 'ZS25'.
+        GS_GEN-GROUPING = 'ZS25'.
       ENDIF.
       PERFORM SET_GROUP_DROPDOWN.
     WHEN GC_MODE_DISPLAY.
-      SET PF-STATUS 'ZSTATUS_003_DISPLAY'.
-      SET TITLEBAR 'ZCRP_TITLE_DISPLAY'.
+      IF GS_REQ_HDR-STATUS = 'REWORK'.
+        SET PF-STATUS 'ZSTATUS_003_DISPLAY'.
+        SET TITLEBAR 'ZCRP_TITLE_DISPLAY'.
+      ELSE.
+        SET PF-STATUS 'ZSTATUS_003_VIEW'.
+        SET TITLEBAR 'ZCRP_TITLE_DISPLAY'.
+      ENDIF.
+
       PERFORM DISPLAY_REQ_INF USING GS_REQ_HDR-REQ_ID.
+    WHEN GC_MODE_CHANGE.
+      SET PF-STATUS 'ZSTATUS_003_CHANGE'.
+      SET TITLEBAR 'ZCRP_TITLE_EDIT'.
     WHEN OTHERS.
 
   ENDCASE.
@@ -82,11 +102,15 @@ ENDMODULE.
 MODULE STATUS_0301 OUTPUT.
 * SET PF-STATUS 'xxxxxxxx'.
 * SET TITLEBAR 'xxx'.
+  GS_CR-RATING_CHG_DATE = SY-DATUM.
+  GS_CR-CHANGED_ON = SY-DATUM.
 
   PERFORM SET_TITLE_DROPDOWN.
   PERFORM SET_LANGU_DROPDOWN.
   PERFORM SET_RULES_DROPDOWN.
   PERFORM SET_RISK_DROPDOWN.
+  PERFORM SET_CHECK_RULE_DROPDOWN.
+  PERFORM SET_CRE_GRP_DROPDOWN.
 ENDMODULE.
 *&---------------------------------------------------------------------*
 *& Module GET_GROUP_DATA OUTPUT
@@ -96,19 +120,35 @@ ENDMODULE.
 MODULE GET_GROUP_DATA OUTPUT.
 * SET PF-STATUS 'xxxxxxxx'.
 * SET TITLEBAR 'xxx'.
+  IF GS_VKORG_OLD IS NOT INITIAL.
+    IF GS_SA-VKORG <> GS_VKORG_OLD.
+      GV_DATA_LOADED = ABAP_FALSE.
+    ENDIF.
+  ENDIF.
+
+  IF GS_SA-VKORG IS NOT INITIAL.
+    GS_VKORG_OLD = GS_SA-VKORG.
+  ENDIF.
 
   IF GS_SA-VKORG IS NOT INITIAL
     AND GD_SCREEN_MODE = GC_MODE_CREATE
-    AND gv_data_loaded = abap_false.
+    AND GV_DATA_LOADED = ABAP_FALSE.
 
     PERFORM GET_COUNTRY.
 
-    gv_data_loaded = abap_true.
+    GV_DATA_LOADED = ABAP_TRUE.
+  ENDIF.
+
+  IF GS_SA-VKORG IS NOT INITIAL
+    AND GD_SCREEN_MODE = GC_MODE_CHANGE
+    AND GV_DATA_LOADED = ABAP_FALSE.
+
+    PERFORM GET_COUNTRY.
+
+    GV_DATA_LOADED = ABAP_TRUE.
   ENDIF.
 
   PERFORM GET_tpakd.
-
-  DESCRIBE TABLE GT_OUTPUT_TAX LINES TC_OUTPUT_TAX-LINES.
 
   DESCRIBE TABLE GT_PARTNER_FUNC LINES TC_PARTNER_FUNC-LINES.
 
@@ -123,27 +163,43 @@ MODULE MODIFY_HEADER_FIELDS OUTPUT.
   LOOP AT SCREEN.
     IF SCREEN-GROUP1 = 'HD1'.
       CASE GD_SCREEN_MODE.
-        WHEN GC_MODE_CREATE.
+        WHEN GC_MODE_CREATE OR GC_MODE_CHANGE.
           SCREEN-INPUT = '1'.
           SCREEN-REQUIRED = '1'.
         WHEN GC_MODE_DISPLAY.
           SCREEN-INPUT = '0'.
-          WHEN OTHERS.
+        WHEN OTHERS.
       ENDCASE.
 
     ENDIF.
-
-    IF SCREEN-GROUP1 = 'GR1' AND GS_SA-VKORG IS NOT INITIAL.
+*
+    IF SCREEN-GROUP1 = 'GR1'
+       AND GS_SA-VKORG IS NOT INITIAL.
       CASE GD_SCREEN_MODE.
-        WHEN GC_MODE_CREATE.
+        WHEN GC_MODE_CREATE OR GC_MODE_CHANGE.
           SCREEN-INPUT = '1'.
         WHEN GC_MODE_DISPLAY.
           SCREEN-INPUT = '0'.
-          WHEN OTHERS.
+        WHEN OTHERS.
       ENDCASE.
 
     ENDIF.
 
+    IF SCREEN-GROUP1 = 'RQ2'
+       AND GS_SA-VKORG IS NOT INITIAL.
+      CASE GD_SCREEN_MODE.
+        WHEN GC_MODE_CREATE OR GC_MODE_CHANGE.
+          IF G_GV_TABSTRIP-SUBSCREEN = '0302'.
+            SET CURSOR FIELD 'GS_OUTPUT_TAX-TAXKD' LINE 1.
+          ENDIF.
+          SCREEN-INPUT = '1'.
+          SCREEN-REQUIRED = '1'.
+        WHEN GC_MODE_DISPLAY.
+          SCREEN-INPUT = '0'.
+        WHEN OTHERS.
+      ENDCASE.
+
+    ENDIF.
     MODIFY SCREEN.
   ENDLOOP.
 ENDMODULE.
@@ -153,13 +209,19 @@ ENDMODULE.
 *&
 *&---------------------------------------------------------------------*
 MODULE MODIFY_TABLE_FIELDS OUTPUT.
+  IF SY-STEPL = 1.
+    DESCRIBE TABLE GT_OUTPUT_TAX LINES TC_OUTPUT_TAX-LINES.
+  ENDIF.
+
   LOOP AT SCREEN.
     CASE GD_SCREEN_MODE.
-      WHEN GC_MODE_CREATE.
-        IF SCREEN-GROUP1 = 'DT3' AND GS_SA-VKORG IS NOT INITIAL.
+      WHEN GC_MODE_CREATE OR GC_MODE_CHANGE.
+        IF SCREEN-GROUP1 = 'DT3'
+           AND GS_SA-VKORG IS NOT INITIAL AND GT_OUTPUT_TAX IS NOT INITIAL.
+*          SET CURSOR FIELD 'GS_OUTPUT_TAX-TAXKD' LINE 1.
+          gv_load_screen = true.
           SCREEN-INPUT = '1'.
-*          SCREEN-REQUIRED = '1'.
-          SET CURSOR FIELD 'GS_OUTPUT_TAX-TAXKD' LINE 1.
+          SCREEN-REQUIRED = '1'.
         ENDIF.
 
         IF SCREEN-GROUP1 = 'DT1' OR SCREEN-GROUP1 = 'DT2'.
@@ -183,7 +245,7 @@ MODULE REQUIRED_FIELD OUTPUT.
   LOOP AT SCREEN.
     IF SCREEN-GROUP1 = 'NM2' AND GS_GEN-BP_TYPE = '1'.
       CASE GD_SCREEN_MODE.
-        WHEN GC_MODE_CREATE.
+        WHEN GC_MODE_CREATE OR GC_MODE_CHANGE.
           SCREEN-INPUT = '1'.
           SCREEN-REQUIRED = '1'.
         WHEN GC_MODE_DISPLAY.
@@ -193,7 +255,7 @@ MODULE REQUIRED_FIELD OUTPUT.
     ENDIF.
     IF SCREEN-GROUP1 = 'RQ1'.
       CASE GD_SCREEN_MODE.
-        WHEN GC_MODE_CREATE.
+        WHEN GC_MODE_CREATE OR GC_MODE_CHANGE.
           SCREEN-INPUT = '1'.
           SCREEN-REQUIRED = '1'.
         WHEN GC_MODE_DISPLAY.
@@ -202,9 +264,9 @@ MODULE REQUIRED_FIELD OUTPUT.
       ENDCASE.
     ENDIF.
 
-     IF SCREEN-GROUP1 = 'GR1' OR SCREEN-GROUP1 = 'NM2'.
+    IF SCREEN-GROUP1 = 'GR1' OR SCREEN-GROUP1 = 'NM2'.
       CASE GD_SCREEN_MODE.
-        WHEN GC_MODE_CREATE.
+        WHEN GC_MODE_CREATE OR GC_MODE_CHANGE.
           SCREEN-INPUT = '1'.
         WHEN GC_MODE_DISPLAY.
           SCREEN-INPUT = '0'.
@@ -220,12 +282,12 @@ ENDMODULE.
 *&---------------------------------------------------------------------*
 *&
 *&---------------------------------------------------------------------*
-MODULE status_0400 OUTPUT.
- SET PF-STATUS 'ST0400'.
- SET TITLEBAR 'TI0400'.
+MODULE STATUS_0400 OUTPUT.
+  SET PF-STATUS 'ST0400'.
+  SET TITLEBAR 'TI0400'.
 
-  PERFORM build_dropdown_status_0400.
-  PERFORM build_dropdown_entity_0400.
+  PERFORM BUILD_DROPDOWN_STATUS_0400.
+  PERFORM BUILD_DROPDOWN_ENTITY_0400.
 ENDMODULE.
 *&---------------------------------------------------------------------*
 *& Module BUILD_SCREEN_0400 OUTPUT
@@ -235,60 +297,61 @@ ENDMODULE.
 *&---------------------------------------------------------------------*
 *& Form BUILD_SCREEN_0400
 *&---------------------------------------------------------------------*
-MODULE build_screen_0400 OUTPUT.
+MODULE BUILD_SCREEN_0400 OUTPUT.
 
-  IF gv_built_0400 IS INITIAL.
+  IF GV_BUILT_0400 IS INITIAL.
 
     "=== Container chính ===
-    CREATE OBJECT go_cc_main_0400
-      EXPORTING container_name = 'CC_MAIN_0400'.
+    CREATE OBJECT GO_CC_MAIN_0400
+      EXPORTING
+        CONTAINER_NAME = 'CC_MAIN_0400'.
 
     "=== Split layout chính: Header (1) / Data (2) ===
-    CREATE OBJECT go_split_main_0400
+    CREATE OBJECT GO_SPLIT_MAIN_0400
       EXPORTING
-        parent  = go_cc_main_0400
-        rows    = 2
-        columns = 1.
+        PARENT  = GO_CC_MAIN_0400
+        ROWS    = 2
+        COLUMNS = 1.
 
-    DATA(go_cont_header_0400) = go_split_main_0400->get_container( row = 1 column = 1 ).
-    DATA(go_cont_data_0400)   = go_split_main_0400->get_container( row = 2 column = 1 ).
+    DATA(GO_CONT_HEADER_0400) = GO_SPLIT_MAIN_0400->GET_CONTAINER( ROW = 1 COLUMN = 1 ).
+    DATA(GO_CONT_DATA_0400)   = GO_SPLIT_MAIN_0400->GET_CONTAINER( ROW = 2 COLUMN = 1 ).
 
-    go_split_main_0400->set_row_height( id = 1 height = 35 ). " Header Area
-    go_split_main_0400->set_row_height( id = 2 height = 65 ). " Data Area
+    GO_SPLIT_MAIN_0400->SET_ROW_HEIGHT( ID = 1 HEIGHT = 35 ). " Header Area
+    GO_SPLIT_MAIN_0400->SET_ROW_HEIGHT( ID = 2 HEIGHT = 65 ). " Data Area
 
     "===================================================================="
     " Header area: chia làm 2 cột (Logo - Chart)"
     "===================================================================="
-    DATA(lo_split_header) = NEW cl_gui_splitter_container(
-      parent  = go_cont_header_0400
-      rows    = 1
-      columns = 2 ).
+    DATA(LO_SPLIT_HEADER) = NEW CL_GUI_SPLITTER_CONTAINER(
+      PARENT  = GO_CONT_HEADER_0400
+      ROWS    = 1
+      COLUMNS = 2 ).
 
-    DATA(lo_cont_logo)  = lo_split_header->get_container( row = 1 column = 1 ).
-    DATA(lo_cont_chart) = lo_split_header->get_container( row = 1 column = 2 ).
+    DATA(LO_CONT_LOGO)  = LO_SPLIT_HEADER->GET_CONTAINER( ROW = 1 COLUMN = 1 ).
+    DATA(LO_CONT_CHART) = LO_SPLIT_HEADER->GET_CONTAINER( ROW = 1 COLUMN = 2 ).
 
-    lo_split_header->set_column_width( id = 1 width = 20 ). " Logo trái
-    lo_split_header->set_column_width( id = 2 width = 60 ). " Chart phải
+    LO_SPLIT_HEADER->SET_COLUMN_WIDTH( ID = 1 WIDTH = 10 ). " Logo trái
+    LO_SPLIT_HEADER->SET_COLUMN_WIDTH( ID = 2 WIDTH = 40 ). " Chart phải
 
     "===================================================================="
     " 1️⃣ Hiển thị logo ở cột trái
     "===================================================================="
-    DATA lo_pic TYPE REF TO cl_gui_picture.
-    DATA lv_url TYPE cndp_url.
+    DATA LO_PIC TYPE REF TO CL_GUI_PICTURE.
+    DATA LV_URL TYPE CNDP_URL.
 
     CALL FUNCTION 'DP_PUBLISH_WWW_URL'
       EXPORTING
-        objid    = 'Z_LOGO_SD_SAP07'   " 👈 Tên logo trong SE78
-        lifetime = 'T'
+        OBJID    = 'Z_LOGO_SD_SAP07'   " 👈 Tên logo trong SE78
+        LIFETIME = 'T'
       IMPORTING
-        url      = lv_url
+        URL      = LV_URL
       EXCEPTIONS
         OTHERS   = 1.
 
-    IF sy-subrc = 0 AND lv_url IS NOT INITIAL.
-      CREATE OBJECT lo_pic EXPORTING parent = lo_cont_logo.
-      lo_pic->load_picture_from_url( url = lv_url ).
-      lo_pic->set_display_mode( display_mode = cl_gui_picture=>display_mode_fit_center ).
+    IF SY-SUBRC = 0 AND LV_URL IS NOT INITIAL.
+      CREATE OBJECT LO_PIC EXPORTING PARENT = LO_CONT_LOGO.
+      LO_PIC->LOAD_PICTURE_FROM_URL( URL = LV_URL ).
+      LO_PIC->SET_DISPLAY_MODE( DISPLAY_MODE = CL_GUI_PICTURE=>DISPLAY_MODE_FIT_CENTER ).
     ELSE.
       MESSAGE 'Logo not found in SE78 (Z_LOGO_SD_SAP07)' TYPE 'I'.
     ENDIF.
@@ -296,38 +359,19 @@ MODULE build_screen_0400 OUTPUT.
     "===================================================================="
     " 2️⃣ Cột bên phải: chứa tiêu đề + biểu đồ
     "===================================================================="
-    DATA(lo_split_chart) = NEW cl_gui_splitter_container(
-      parent  = lo_cont_chart
-      rows    = 2
-      columns = 1 ).
-
-    DATA(lo_cont_chart_title) = lo_split_chart->get_container( row = 1 column = 1 ).
-    DATA(lo_cont_chart_body)  = lo_split_chart->get_container( row = 2 column = 1 ).
-
-    lo_split_chart->set_row_height( id = 1 height = 15 ).
-    lo_split_chart->set_row_height( id = 2 height = 85 ).
-
-    "=== Thêm tiêu đề Chart ===
-    DATA(lo_doc_chart) = NEW cl_dd_document( ).
-    lo_doc_chart->initialize_document( ).
-    lo_doc_chart->add_text(
-     text = 'Status Distribution'
-     sap_style = cl_dd_document=>heading ).
-    lo_doc_chart->display_document( parent = lo_cont_chart_title ).
-
     "=== Ghi nhớ container chart thực để vẽ biểu đồ ===
-    go_cont_chart_0400 = lo_cont_chart_body.
+    GO_CONT_CHART_0400 = LO_CONT_CHART.
 
     "===================================================================="
     " 3️⃣ Khu vực data (ALV)
     "===================================================================="
-    go_cont_alv_0400 = go_cont_data_0400.
+    GO_CONT_ALV_0400 = GO_CONT_DATA_0400.
 
-    gv_built_0400 = abap_true.
+    GV_BUILT_0400 = ABAP_TRUE.
 
-    PERFORM refresh_alv_data_0400.
-    PERFORM show_alv_report_0400.
-    PERFORM create_chart_area_0400.
+    PERFORM REFRESH_ALV_DATA_0400.
+    PERFORM SHOW_ALV_REPORT_0400.
+    PERFORM CREATE_CHART_AREA_0400.
   ENDIF.
 ENDMODULE.
 
@@ -336,46 +380,46 @@ ENDMODULE.
 *&---------------------------------------------------------------------*
 *&
 *&---------------------------------------------------------------------*
-MODULE status_0401 OUTPUT.
+MODULE STATUS_0401 OUTPUT.
   SET PF-STATUS 'ST0401'.
   SET TITLEBAR  'TI0401'.
 
   "=== Populate dropdown: Request Type ===
-  PERFORM build_reqtype_dropdown.
+  PERFORM BUILD_REQTYPE_DROPDOWN.
 
   "=== Populate dropdown: Status ===
-  PERFORM build_status_dropdown.
+  PERFORM BUILD_STATUS_DROPDOWN.
 ENDMODULE.
 *&---------------------------------------------------------------------*
 *& Module BUILD_SCREEN_0401 OUTPUT
 *&---------------------------------------------------------------------*
-MODULE build_screen_0401 OUTPUT.
+MODULE BUILD_SCREEN_0401 OUTPUT.
 
-  IF gv_built_0401 IS INITIAL.
+  IF GV_BUILT_0401 IS INITIAL.
 
     "=== Container chính cho ALV ===
-    CREATE OBJECT go_cc_main_0401
+    CREATE OBJECT GO_CC_MAIN_0401
       EXPORTING
-        container_name = 'CC_MAIN_0401'.
+        CONTAINER_NAME = 'CC_MAIN_0401'.
 
     "=== ALV Grid cho Monitoring ===
-    CREATE OBJECT go_alv_0401
+    CREATE OBJECT GO_ALV_0401
       EXPORTING
-        i_parent = go_cc_main_0401.
+        I_PARENT = GO_CC_MAIN_0401.
 
-    IF go_alv_event IS INITIAL.
-      CREATE OBJECT go_alv_event.
+    IF GO_ALV_EVENT IS INITIAL.
+      CREATE OBJECT GO_ALV_EVENT.
     ENDIF.
 
-    SET HANDLER zcl_fa25sap07_mon_handler=>handle_double_click FOR go_alv_0401.
+    SET HANDLER ZCL_FA25SAP07_MON_HANDLER=>HANDLE_DOUBLE_CLICK FOR GO_ALV_0401.
 
     "=== Load dữ liệu ban đầu (không filter hoặc theo filter đang nhập) ===
-    PERFORM apply_filter_0401.          " chỉ build GT_MON_0401
+    PERFORM APPLY_FILTER_0401.          " chỉ build GT_MON_0401
 
     "=== Lần hiển thị đầu tiên ===
-    PERFORM show_monitoring_alv_0401.
+    PERFORM SHOW_MONITORING_ALV_0401.
 
-    gv_built_0401 = abap_true.
+    GV_BUILT_0401 = ABAP_TRUE.
 
   ENDIF.
 
@@ -385,25 +429,27 @@ ENDMODULE.
 *&---------------------------------------------------------------------*
 *&
 *&---------------------------------------------------------------------*
-MODULE status_0411 OUTPUT.
- SET PF-STATUS 'ST0411'.
- SET TITLEBAR 'TI0411'.
+MODULE STATUS_0411 OUTPUT.
+  SET PF-STATUS 'ST0411'.
+  SET TITLEBAR 'TI0411'.
 ENDMODULE.
 *&---------------------------------------------------------------------*
 *& Module BUILD_SCREEN_0411 OUTPUT
 *&---------------------------------------------------------------------*
 *&
 *&---------------------------------------------------------------------*
-MODULE build_screen_0411 OUTPUT.
-  IF go_cc_log IS INITIAL.
-    CREATE OBJECT go_cc_log
-      EXPORTING container_name = 'CC_LOG'.
+MODULE BUILD_SCREEN_0411 OUTPUT.
+  IF GO_CC_LOG IS INITIAL.
+    CREATE OBJECT GO_CC_LOG
+      EXPORTING
+        CONTAINER_NAME = 'CC_LOG'.
 
-    CREATE OBJECT go_alv_log
-      EXPORTING i_parent = go_cc_log.
+    CREATE OBJECT GO_ALV_LOG
+      EXPORTING
+        I_PARENT = GO_CC_LOG.
 
-    PERFORM load_all_log_0411.
-    PERFORM display_log_0411.
+*    PERFORM load_all_log_0411.
+    PERFORM DISPLAY_LOG_0411.
   ENDIF.
 ENDMODULE.
 *&---------------------------------------------------------------------*
@@ -414,14 +460,20 @@ ENDMODULE.
 MODULE MODIFY_CREDIT_LIMIT OUTPUT.
   LOOP AT SCREEN.
     CASE GD_SCREEN_MODE.
-      WHEN GC_MODE_CREATE.
-        IF SCREEN-GROUP1 = 'CR1' AND GS_CR-LIMIT_NOT_DEFINED = 'X'.
+      WHEN GC_MODE_CREATE OR GC_MODE_CHANGE.
+        IF SCREEN-GROUP1 = 'CR1'
+          AND GS_CR-LIMIT_NOT_DEFINED = 'X'
+          AND G_GV_TABSTRIP-SUBSCREEN = '0304'.
+          SET CURSOR FIELD 'GS_CR-LIMIT_NOT_DEFINED'.
           SCREEN-INPUT = '0'.
-        ENDIF.
+          SCREEN-REQUIRED = '0'.
+          CLEAR: GS_CR-LIMIT.
 
-        IF SCREEN-GROUP1 = 'CR1' AND GS_CR-LIMIT_DEFINED = 'X'.
+        ELSEIF SCREEN-GROUP1 = 'CR1'
+          AND GS_CR-LIMIT_DEFINED = 'X'
+          AND G_GV_TABSTRIP-SUBSCREEN = '0304'.
+          SET CURSOR FIELD 'GS_CR-LIMIT'.
           SCREEN-INPUT = '1'.
-          SCREEN-REQUIRED = '1'.
         ENDIF.
       WHEN OTHERS.
     ENDCASE.
@@ -445,8 +497,8 @@ ENDMODULE.
 *&
 *&---------------------------------------------------------------------*
 MODULE STATUS_0500 OUTPUT.
- SET PF-STATUS 'ZSTATUS_005'.
- SET TITLEBAR 'ZCRP_TITLE_005'.
+  SET PF-STATUS 'ZSTATUS_005'.
+  SET TITLEBAR 'ZCRP_TITLE_500'.
 ENDMODULE.
 *&---------------------------------------------------------------------*
 *& Module SET_TABLE_CURSOR OUTPUT
@@ -467,7 +519,7 @@ MODULE SET_DISPLAY_MODE OUTPUT.
       CASE GD_SCREEN_MODE.
         WHEN GC_MODE_CREATE.
           SCREEN-INPUT = '1'.
-        WHEN GC_MODE_DISPLAY.
+        WHEN GC_MODE_DISPLAY OR GC_MODE_DISPLAY.
           SCREEN-INPUT = '0'.
         WHEN OTHERS.
       ENDCASE.
@@ -481,10 +533,10 @@ ENDMODULE.
 *&
 *&---------------------------------------------------------------------*
 MODULE MODIFY_SCREEN_303 OUTPUT.
-   LOOP AT SCREEN.
+  LOOP AT SCREEN.
     IF SCREEN-GROUP1 = 'RQ1'.
       CASE GD_SCREEN_MODE.
-        WHEN GC_MODE_CREATE.
+        WHEN GC_MODE_CREATE OR GC_MODE_CHANGE.
           SCREEN-INPUT = '1'.
           SCREEN-REQUIRED = '1'.
         WHEN GC_MODE_DISPLAY.
@@ -501,12 +553,31 @@ ENDMODULE.
 *&
 *&---------------------------------------------------------------------*
 MODULE MODIFY_SCREEN_0304 OUTPUT.
+  SELECT SINGLE CURRENCY
+    FROM UKMCRED_SGM0C
+    INTO GV_CUR
+    WHERE CREDIT_SGMNT = GS_CR-SEGMENT.
   LOOP AT SCREEN.
+    IF SCREEN-GROUP1 = 'CS1' AND GT_OUTPUT_TAX IS NOT INITIAL
+      AND GS_SA-VSBED IS NOT INITIAL
+       AND GV_CURSOR_SET = ABAP_FALSE.
+      CASE GD_SCREEN_MODE.
+        WHEN GC_MODE_CREATE OR GC_MODE_CHANGE.
+          SET CURSOR FIELD 'GS_CR-SEGMENT'.
+*          SCREEN-INPUT = '1'.
+          SCREEN-REQUIRED = '1'.
+*          PERFORM SET_SEGMENT_DROPDOWN.
+          GV_CURSOR_SET = ABAP_TRUE.
+*        WHEN GC_MODE_DISPLAY.
+*          SCREEN-INPUT = '0'.
+        WHEN OTHERS.
+      ENDCASE.
+    ENDIF.
+
     IF SCREEN-GROUP1 = 'CS1'.
       CASE GD_SCREEN_MODE.
-        WHEN GC_MODE_CREATE.
+        WHEN GC_MODE_CREATE OR GC_MODE_CHANGE.
           SCREEN-INPUT = '1'.
-          SCREEN-REQUIRED = '1'.
           PERFORM SET_SEGMENT_DROPDOWN.
         WHEN GC_MODE_DISPLAY.
           SCREEN-INPUT = '0'.
@@ -516,7 +587,7 @@ MODULE MODIFY_SCREEN_0304 OUTPUT.
 
     IF SCREEN-GROUP1 = 'CL1' AND GS_CR-SEGMENT IS NOT INITIAL.
       CASE GD_SCREEN_MODE.
-        WHEN GC_MODE_CREATE.
+        WHEN GC_MODE_CREATE OR GC_MODE_CHANGE.
           SCREEN-INPUT = '1'.
         WHEN GC_MODE_DISPLAY.
           SCREEN-INPUT = '0'.
@@ -525,4 +596,31 @@ MODULE MODIFY_SCREEN_0304 OUTPUT.
     ENDIF.
     MODIFY SCREEN.
   ENDLOOP.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Module CHECK_PROCESSING_2 OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE CHECK_PROCESSING_2 OUTPUT.
+  IF GD_SCREEN_MODE = GC_MODE_CREATE
+    AND GV_LOAD_SCREEN = FALSE AND
+    GS_SA-VKORG IS NOT INITIAL.
+
+    SET CURSOR FIELD 'GS_OUTPUT_TAX-TAXKD' LINE 1.
+    GV_LOAD_SCREEN = TRUE.
+  ENDIF.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Module CHECK_PROCESSING_4 OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE CHECK_PROCESSING_4 OUTPUT.
+* SET PF-STATUS 'xxxxxxxx'.
+* SET TITLEBAR 'xxx'.
+
+  IF GS_CR-SEGMENT IS NOT INITIAL.
+    SET CURSOR FIELD 'GS_CR-SEGMENT'.
+  ENDIF.
 ENDMODULE.

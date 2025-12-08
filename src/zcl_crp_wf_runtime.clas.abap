@@ -1,4 +1,4 @@
-class ZCL_CRP_WF_RUNTIME definition
+class zcl_crp_wf_runtime definition
   public
   inheriting from CL_SWF_FLEX_IFS_RUN_APPL_BASE
   final
@@ -7,6 +7,7 @@ class ZCL_CRP_WF_RUNTIME definition
 public section.
 
   constants:
+    "--- Constants ---
     BEGIN OF gc_outcome,
         approve TYPE string VALUE 'APPROVE',
         reject  TYPE string VALUE 'REJECT',
@@ -18,34 +19,108 @@ public section.
         rejected TYPE string VALUE 'REJECTED',
         rework   TYPE string VALUE 'REWORK',
       END OF gc_status .
+  constants:
+    BEGIN OF gc_action_text,
+        approved TYPE string VALUE 'Approved',
+        rejected TYPE string VALUE 'Rejected',
+        reworked TYPE string VALUE 'Reworked',
+      END OF gc_action_text .
+  constants GC_APPROVAL_TASK_ID type SWW_TASK value 'TS92400029' ##NO_TEXT.
+  constants:
+    gc_agent_prefix TYPE c LENGTH 2 value 'US' ##NO_TEXT.
 
+  class-methods CLASS_CONSTRUCTOR .
+    "--- Public Methods ---
   methods APPROVE
     importing
       !IV_DECISION_REASON type STRING optional
+      !IV_ACTUAL_AGENT type SYUNAME optional
     exporting
       !ES_RETURN type BAPIRET2 .
   methods REJECT
     importing
       !IV_DECISION_REASON type STRING optional
+      !IV_ACTUAL_AGENT type SYUNAME optional
     exporting
       !ES_RETURN type BAPIRET2 .
   methods REWORK
     importing
       !IV_DECISION_REASON type STRING optional
+      !IV_ACTUAL_AGENT type SYUNAME optional
     exporting
       !ES_RETURN type BAPIRET2 .
 
   methods IF_SWF_FLEX_IFS_RUN_APPL_STEP~AFTER_COMPLETION_CALLBACK
     redefinition .
-  methods IF_SWF_FLEX_IFS_RUN_APPL~ON_RESTART_CALLBACK
-    redefinition .
-  methods IF_SWF_FLEX_IFS_RUN_APPL~RESULT_CALLBACK
-    redefinition .
   PROTECTED SECTION.
-private section.
 
-  data MO_LEADING_OBJECT type ref to ZCL_CRP_WF_LEAD_OBJ .
-  data MV_REQUEST_ID type ZCUST_BP_REQ_HDR-REQ_ID .
+  PRIVATE SECTION.
+    DATA mo_leading_object TYPE REF TO zcl_crp_wf_lead_obj.
+    DATA mv_request_id TYPE zcust_bp_req_hdr-req_id.
+
+    "--- Private Helper Methods ---
+    METHODS get_leading_object
+      IMPORTING
+        io_context        TYPE REF TO if_swf_flex_run_context
+      RETURNING
+        VALUE(ro_leading) TYPE REF TO zcl_crp_wf_lead_obj
+      RAISING
+        cx_swf_flex_ifs_run_exception.
+
+    METHODS get_task_result
+      IMPORTING
+        io_activity       TYPE REF TO if_swf_flex_ifs_run_activity
+        io_context        TYPE REF TO if_swf_flex_run_context
+      EXPORTING
+        ev_outcome        TYPE string
+        ev_comment        TYPE string
+        ev_actual_agent   TYPE syuname
+      RAISING
+        cx_swf_flex_ifs_run_exception.
+
+    METHODS process_outcome
+      IMPORTING
+        iv_outcome         TYPE string
+        iv_comment         TYPE string
+        iv_actual_agent    TYPE syuname
+      EXPORTING
+        es_return          TYPE bapiret2
+      RAISING
+        cx_swf_flex_ifs_run_exception.
+
+    METHODS send_notification
+      IMPORTING
+        iv_action      TYPE string
+        iv_bp_number   TYPE bu_partner OPTIONAL
+        iv_agent       TYPE syuname
+        is_return      TYPE bapiret2.
+
+    METHODS update_request_status
+      IMPORTING
+        iv_status          TYPE string
+        iv_decision_reason TYPE string OPTIONAL
+        iv_actual_agent    TYPE syuname OPTIONAL
+        iv_bp_number       TYPE bu_partner OPTIONAL
+      EXPORTING
+        es_return          TYPE bapiret2.
+
+    METHODS create_business_partner
+      EXPORTING
+        ev_partner TYPE bu_partner
+        es_return  TYPE bapiret2.
+
+    METHODS normalize_agent_name
+      IMPORTING
+        iv_agent_raw   TYPE string
+      RETURNING
+        VALUE(rv_user) TYPE syuname.
+
+    METHODS raise_workflow_exception
+      IMPORTING
+        iv_message TYPE string
+      RAISING
+        cx_swf_flex_ifs_run_exception.
+
 ENDCLASS.
 
 
@@ -53,300 +128,372 @@ ENDCLASS.
 CLASS ZCL_CRP_WF_RUNTIME IMPLEMENTATION.
 
 
-METHOD approve.
-    DATA: lv_guid    TYPE guid_32,
-          lv_partner TYPE bu_partner,
-          lt_return  TYPE bapiret2_t,
-          lv_time    TYPE tims.
+  METHOD approve.
+    DATA: lv_partner TYPE bu_partner.
 
-    DATA(lv_req_id) = me->mv_request_id.
+    DATA(lv_decider) = COND syuname( WHEN iv_actual_agent IS NOT INITIAL
+                                     THEN iv_actual_agent
+                                     ELSE sy-uname ).
 
+    "--- 1. Create Business Partner ---
+    create_business_partner(
+      IMPORTING ev_partner = lv_partner
+                es_return = es_return
+    ).
+
+    CHECK es_return-type = 'S'. "Exit if BP creation failed
+
+    "--- 2. Update request status to APPROVED ---
+    update_request_status(
+      EXPORTING iv_status = gc_status-approved
+                iv_decision_reason = iv_decision_reason
+                iv_actual_agent = lv_decider
+                iv_bp_number = lv_partner
+      IMPORTING es_return = es_return
+    ).
+
+    IF es_return-type = 'S'.
+      "--- 3. Update leading object in memory ---
+      IF mo_leading_object IS BOUND.
+        mo_leading_object->ms_header-bp_number = lv_partner.
+        mo_leading_object->ms_header-status = gc_status-approved.
+        mo_leading_object->ms_header-decision_comments = iv_decision_reason.
+        mo_leading_object->ms_header-decided_on = sy-uzeit.
+        mo_leading_object->ms_header-decided_by = lv_decider.
+      ENDIF.
+
+      es_return-message = |Request { mv_request_id } approved. BP { lv_partner } created.|.
+    ENDIF.
+
+  ENDMETHOD.
+
+
+  METHOD if_swf_flex_ifs_run_appl_step~after_completion_callback.
+    DATA: ls_return TYPE bapiret2,
+          lv_outcome TYPE string,
+          lv_comment TYPE string,
+          lv_agent TYPE syuname.
+
+    "--- Set default action ---
+    ev_action = if_swf_flex_ifs_run_appl_step=>c_action_default.
+
+    "--- Only process approval task ---
+    DATA(lv_task_id) = io_current_activity->get_task_id( ).
+    CHECK lv_task_id = gc_approval_task_id.
+
+    "--- Cancel workflow continuation (we handle completion manually) ---
+    ev_action = if_swf_flex_component=>c_action_cancel.
+
+    TRY.
+        "--- 1. Get leading object ---
+        me->mo_leading_object = get_leading_object( io_context ).
+        DATA(ls_lpor) = io_context->get_leading_object_reference( ).
+        me->mv_request_id = ls_lpor-instid.
+
+        "--- 2. Get task result (outcome, comment, agent) ---
+        get_task_result(
+          EXPORTING io_activity = io_current_activity
+                    io_context = io_context
+          IMPORTING ev_outcome = lv_outcome
+                    ev_comment = lv_comment
+                    ev_actual_agent = lv_agent
+        ).
+
+        "--- 3. Process outcome (approve/reject/rework) ---
+        process_outcome(
+          EXPORTING iv_outcome = lv_outcome
+                    iv_comment = lv_comment
+                    iv_actual_agent = lv_agent
+          IMPORTING es_return = ls_return
+        ).
+
+        "--- 4. Raise exception if error ---
+        IF ls_return-type CA 'EA'.
+          RAISE EXCEPTION TYPE cx_swf_flex_ifs_run_exception
+            EXPORTING t100_msg = CORRESPONDING #( ls_return ).
+        ENDIF.
+
+      CATCH cx_root INTO DATA(lx_root).
+        RAISE EXCEPTION TYPE cx_swf_flex_ifs_run_exception
+          EXPORTING previous = lx_root.
+    ENDTRY.
+
+  ENDMETHOD.
+
+
+  method CLASS_CONSTRUCTOR.
+  endmethod.
+
+
+  METHOD create_business_partner.
+    DATA: lv_guid TYPE guid_32,
+          lt_return TYPE bapiret2_t.
 
     CALL FUNCTION 'ZFM_CRP_CREATE_BP'
       EXPORTING
-        iv_request_id = lv_req_id
+        iv_request_id = mv_request_id
       IMPORTING
-        ev_guid       = lv_guid
-        et_return     = lt_return.
+        ev_guid = lv_guid
+        et_return = lt_return.
 
-
+    "--- Check for errors ---
     IF line_exists( lt_return[ type = 'E' ] ) OR line_exists( lt_return[ type = 'A' ] ).
       es_return = VALUE #( lt_return[ type = 'E' ] OPTIONAL ).
       IF es_return IS INITIAL.
-        es_return-type = 'E'.
-        es_return-message = 'Error creating Business Partner'.
+        es_return = VALUE #( type = 'E' message = 'Error creating Business Partner' ).
       ENDIF.
       RETURN.
     ENDIF.
 
-    IF lv_guid IS NOT INITIAL.
-
-      SELECT SINGLE partner
-        FROM but000
-        INTO @lv_partner
-        WHERE partner_guid = @lv_guid.
-
-      IF sy-subrc <> 0.
-        es_return-type = 'E'.
-        es_return-message = |Fatal: BP created but partner not found for GUID { lv_guid }|.
-        RETURN.
-      ENDIF.
-    ELSE.
-      es_return-type = 'E'.
-      es_return-message = 'No GUID returned from BP creation'.
+    "--- Validate GUID ---
+    IF lv_guid IS INITIAL.
+      es_return = VALUE #( type = 'E' message = 'No GUID returned from BP creation' ).
       RETURN.
     ENDIF.
 
+    "--- Get partner number from GUID ---
+    SELECT SINGLE partner
+      FROM but000
+      INTO @ev_partner
+      WHERE partner_guid = @lv_guid.
 
-    IF lv_partner IS NOT INITIAL.
-      lv_time = sy-uzeit.
-
-      UPDATE zcust_bp_req_hdr SET
-        status            = @gc_status-approved,
-        bp_number         = @lv_partner,
-        decision_comments = @iv_decision_reason,
-        decided_on        = @lv_time,
-        decided_by        = @sy-uname
-      WHERE req_id = @lv_req_id.
-
-      IF sy-subrc = 0.
-
-        IF me->mo_leading_object IS BOUND.
-          me->mo_leading_object->ms_header-bp_number         = lv_partner.
-          me->mo_leading_object->ms_header-status            = gc_status-approved.
-          me->mo_leading_object->ms_header-decision_comments = iv_decision_reason.
-          me->mo_leading_object->ms_header-decided_on        = lv_time.
-          me->mo_leading_object->ms_header-decided_by        = sy-uname.
-        ENDIF.
-
-
-        CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'
-          EXPORTING
-            wait = abap_true.
-
-        es_return-type = 'S'.
-        es_return-message = |Request { lv_req_id } approved. BP { lv_partner } created.|.
-      ELSE.
-        es_return-type = 'E'.
-        es_return-message = |Error updating request { lv_req_id } to APPROVED status.|.
-      ENDIF.
+    IF sy-subrc <> 0.
+      es_return = VALUE #( type = 'E'
+                           message = |Fatal: BP created but partner not found for GUID { lv_guid }| ).
+      RETURN.
     ENDIF.
 
-  ENDMETHOD.
-
-
-  METHOD IF_SWF_FLEX_IFS_RUN_APPL_STEP~AFTER_COMPLETION_CALLBACK.
-    DATA: ls_return       TYPE bapiret2,
-          lv_comment_str  TYPE string,
-          ls_lpor         TYPE sibflpor,
-          lo_object       TYPE REF TO bi_persistent,
-          lx_root         TYPE REF TO cx_root,
-          lv_dummy_msg    TYPE bapi_msg.
-
-    DATA: lv_bp_number_noti TYPE bu_partner,
-          lv_actual_agent   TYPE syuname,
-          lv_wf_agent_str   TYPE swp_agent.
-
-
-    ev_action = if_swf_flex_ifs_run_appl_step=>c_action_default.
-
-    "--- KIỂM TRA TASK ID ---
-    DATA(lv_task_id) = io_current_activity->get_task_id( ).
-
-    " Chỉ chạy logic khi step vừa xong LÀ step 'Approve'
-    IF lv_task_id = 'TS92400029'.
-
-      "--- ĐẶT HỦY  ---
-      ev_action = if_swf_flex_component=>c_action_cancel.
-
-      TRY.
-          "--- Logic Approve/Reject ---
-          ls_lpor = io_context->get_leading_object_reference( ).
-          IF ls_lpor IS INITIAL.
-            MESSAGE e001(00) WITH 'Could not get leading object reference' INTO lv_dummy_msg.
-            RAISE EXCEPTION TYPE cx_swf_flex_ifs_run_exception
-              EXPORTING textid = VALUE #( msgid = sy-msgid msgno = sy-msgno ).
-          ENDIF.
-
-          lo_object = ZCL_CRP_WF_LEAD_OBJ=>bi_persistent~find_by_lpor( ls_lpor ).
-          me->mo_leading_object ?= lo_object.
-
-          IF me->mo_leading_object IS NOT BOUND.
-            MESSAGE e001(00) WITH 'Cannot find or cast leading object from LPOR' INTO lv_dummy_msg.
-            RAISE EXCEPTION TYPE cx_swf_flex_ifs_run_exception
-              EXPORTING textid = VALUE #( msgid = sy-msgid msgno = sy-msgno ).
-          ENDIF.
-          me->mv_request_id = ls_lpor-instid.
-
-          DATA(lt_results) = io_current_activity->get_execution_results( ).
-          IF NOT line_exists( lt_results[ 1 ] ).
-            MESSAGE e001(00) WITH 'No execution result found' INTO lv_dummy_msg.
-            RAISE EXCEPTION TYPE cx_swf_flex_ifs_run_exception
-              EXPORTING textid = VALUE #( msgid = sy-msgid msgno = sy-msgno ).
-          ENDIF.
-          DATA(lv_outcome) = lt_results[ 1 ]-result.
-
-
-          IF line_exists( lt_results[ 1 ] ).
-
-            lv_wf_agent_str = lt_results[ 1 ]-processor.
-
-            " Cắt bỏ tiền tố 'US'
-            IF lv_wf_agent_str(2) = 'US'.
-              lv_actual_agent = lv_wf_agent_str+2.
-            ELSE.
-              lv_actual_agent = lv_wf_agent_str.
-            ENDIF.
-          ENDIF.
-
-
-
-          TRY.
-              DATA(lo_task_container) = io_context->get_task_container( ).
-              IF lo_task_container IS BOUND.
-                lo_task_container->get( EXPORTING name = 'ACTION_COMMENTS'
-                                        IMPORTING value = lv_comment_str ).
-              ENDIF.
-            CATCH cx_swf_cnt_container.
-              CLEAR lv_comment_str.
-          ENDTRY.
-
-          CASE lv_outcome.
-            WHEN gc_outcome-approve.
-              me->approve( EXPORTING iv_decision_reason = lv_comment_str
-                           IMPORTING es_return = ls_return ).
-*
-              " BẮN NOTI
-          IF ls_return-type = 'S'.
-
-             IF me->mo_leading_object IS BOUND.
-                lv_bp_number_noti = me->mo_leading_object->ms_header-bp_number.
-             ENDIF.
-
-             IF lv_bp_number_noti IS INITIAL.
-                SELECT SINGLE bp_number FROM zcust_bp_req_hdr
-                  INTO lv_bp_number_noti
-                  WHERE req_id = me->mv_request_id.
-             ENDIF.
-
-
-             IF lv_bp_number_noti IS NOT INITIAL.
-
-                 " Lấy thêm thông tin agent nếu cần
-                 DATA(lv_agent_noti) = sy-uname.
-
-                 CALL FUNCTION 'ZZ_CRP_PUSH_NOTI_AFTER_ACTION'
-                    STARTING NEW TASK 'PUSH_NOTI_RT'
-                    DESTINATION 'NONE'
-                    EXPORTING
-                      iv_requester  = me->mo_leading_object->ms_header-created_by
-                      iv_request_id = me->mv_request_id
-                      iv_bp_number  = lv_bp_number_noti
-                      iv_action     = 'Approved'
-                      iv_agent_name = lv_actual_agent
-                    EXCEPTIONS
-                      OTHERS        = 1.
-             ENDIF.
-
-          ENDIF.
-            WHEN gc_outcome-reject.
-              me->reject( EXPORTING iv_decision_reason = lv_comment_str
-                          IMPORTING es_return = ls_return ).
-              IF ls_return-type = 'S'.
-                  CALL FUNCTION 'ZZ_CRP_PUSH_NOTI_AFTER_ACTION'
-                    STARTING NEW TASK 'PUSH_NOTI_RT'
-                    DESTINATION 'NONE'
-                    EXPORTING
-                      iv_requester  = me->mo_leading_object->ms_header-created_by
-                      iv_request_id = me->mv_request_id
-                      iv_bp_number  = ' '
-                      iv_action     = 'Rejected'
-                      iv_agent_name = lv_actual_agent
-                    EXCEPTIONS
-                      OTHERS        = 1.
-               ENDIF.
-
-            WHEN gc_outcome-rework.
-              me->rework( EXPORTING iv_decision_reason = lv_comment_str
-                          IMPORTING es_return = ls_return ).
-                   IF ls_return-type = 'S'.
-                  CALL FUNCTION 'ZZ_CRP_PUSH_NOTI_AFTER_ACTION'
-                    STARTING NEW TASK 'PUSH_NOTI_RT'
-                    DESTINATION 'NONE'
-                    EXPORTING
-                      iv_requester  = me->mo_leading_object->ms_header-created_by
-                      iv_request_id = me->mv_request_id
-                      iv_bp_number  = ' '
-                      iv_action     = 'Reworked'
-                      iv_agent_name = lv_actual_agent
-                    EXCEPTIONS
-                      OTHERS        = 1.
-               ENDIF.
-            WHEN OTHERS.
-              MESSAGE e001(00) WITH 'Invalid outcome:' lv_outcome INTO lv_dummy_msg.
-              RAISE EXCEPTION TYPE cx_swf_flex_ifs_run_exception
-                EXPORTING textid = VALUE #( msgid = sy-msgid msgno = sy-msgno ).
-          ENDCASE.
-
-          IF ls_return-type CA 'EA'.
-            RAISE EXCEPTION TYPE cx_swf_flex_ifs_run_exception
-              EXPORTING t100_msg = CORRESPONDING #( ls_return ).
-          ENDIF.
-
-        CATCH cx_root INTO lx_root.
-          RAISE EXCEPTION TYPE cx_swf_flex_ifs_run_exception
-            EXPORTING previous = lx_root.
-      ENDTRY.
-
-    ENDIF.
-
-  ENDMETHOD.
-
-
-  METHOD IF_SWF_FLEX_IFS_RUN_APPL~ON_RESTART_CALLBACK.
-
-  ENDMETHOD.
-
-
-  METHOD IF_SWF_FLEX_IFS_RUN_APPL~RESULT_CALLBACK.
+    es_return = VALUE #( type = 'S' message = |Business Partner { ev_partner } created successfully| ).
 
   ENDMETHOD.
 
 
   METHOD reject.
-    DATA(lv_req_id) = me->mv_request_id.
+    DATA(lv_decider) = COND syuname( WHEN iv_actual_agent IS NOT INITIAL
+                                     THEN iv_actual_agent
+                                     ELSE sy-uname ).
 
-    UPDATE zcust_bp_req_hdr SET
-      status          = @gc_status-rejected,
-      decision_comments = @iv_decision_reason,
-      decided_by    = @sy-uname
-    WHERE req_id = @lv_req_id.
+    update_request_status(
+      EXPORTING iv_status = gc_status-rejected
+                iv_decision_reason = iv_decision_reason
+                iv_actual_agent = lv_decider
+      IMPORTING es_return = es_return
+    ).
 
-    IF sy-subrc = 0.
-      es_return-type = 'S'.
-      es_return-message = |Request { lv_req_id } has been rejected|.
-    ELSE.
-      es_return-type = 'E'.
-      es_return-message = |Error updating request { lv_req_id } to REJECTED status|.
+    IF es_return-type = 'S'.
+      es_return-message = |Request { mv_request_id } has been rejected|.
     ENDIF.
+
   ENDMETHOD.
 
 
   METHOD rework.
-    DATA(lv_req_id) = me->mv_request_id.
+    DATA(lv_decider) = COND syuname( WHEN iv_actual_agent IS NOT INITIAL
+                                     THEN iv_actual_agent
+                                     ELSE sy-uname ).
 
-    UPDATE zcust_bp_req_hdr SET
-      status          = @gc_status-rework,
-      decision_comments = @iv_decision_reason,
-      decided_by     = @sy-uname
-    WHERE req_id = @lv_req_id.
+    update_request_status(
+      EXPORTING iv_status = gc_status-rework
+                iv_decision_reason = iv_decision_reason
+                iv_actual_agent = lv_decider
+      IMPORTING es_return = es_return
+    ).
+
+    IF es_return-type = 'S'.
+      es_return-message = |Request { mv_request_id } sent back for rework|.
+    ENDIF.
+
+  ENDMETHOD.
+
+
+  METHOD get_leading_object.
+    DATA: ls_lpor TYPE sibflpor,
+          lo_object TYPE REF TO bi_persistent.
+
+    ls_lpor = io_context->get_leading_object_reference( ).
+    IF ls_lpor IS INITIAL.
+      raise_workflow_exception( 'Could not get leading object reference' ).
+    ENDIF.
+
+    lo_object = zcl_crp_wf_lead_obj=>bi_persistent~find_by_lpor( ls_lpor ).
+    ro_leading ?= lo_object.
+
+    IF ro_leading IS NOT BOUND.
+      raise_workflow_exception( 'Cannot find or cast leading object from LPOR' ).
+    ENDIF.
+
+  ENDMETHOD.
+
+
+  METHOD get_task_result.
+    DATA: lv_wf_agent_str TYPE string,
+          lo_task_container TYPE REF TO if_swf_ifs_parameter_container.
+
+    "--- Get execution results ---
+    DATA(lt_results) = io_activity->get_execution_results( ).
+    IF NOT line_exists( lt_results[ 1 ] ).
+      raise_workflow_exception( 'No execution result found' ).
+    ENDIF.
+
+    "--- Extract outcome ---
+    ev_outcome = lt_results[ 1 ]-result.
+
+    "--- Extract actual agent ---
+    lv_wf_agent_str = lt_results[ 1 ]-processor.
+    ev_actual_agent = normalize_agent_name( lv_wf_agent_str ).
+
+    "--- Extract comment from task container ---
+    TRY.
+        lo_task_container = io_context->get_task_container( ).
+        IF lo_task_container IS BOUND.
+          lo_task_container->get(
+            EXPORTING name = 'ACTION_COMMENTS'
+            IMPORTING value = ev_comment
+          ).
+        ENDIF.
+      CATCH cx_swf_cnt_container.
+        CLEAR ev_comment.
+    ENDTRY.
+
+  ENDMETHOD.
+
+
+  METHOD normalize_agent_name.
+    "--- Remove 'US' prefix if present ---
+    rv_user = COND #( WHEN iv_agent_raw(2) = gc_agent_prefix
+                      THEN iv_agent_raw+2
+                      ELSE CONV #( iv_agent_raw ) ).
+  ENDMETHOD.
+
+
+  METHOD process_outcome.
+    DATA: lv_action TYPE string.
+
+    CASE iv_outcome.
+      WHEN gc_outcome-approve.
+        approve(
+          EXPORTING iv_decision_reason = iv_comment
+                    iv_actual_agent = iv_actual_agent
+          IMPORTING es_return = es_return
+        ).
+        lv_action = gc_action_text-approved.
+
+      WHEN gc_outcome-reject.
+        reject(
+          EXPORTING iv_decision_reason = iv_comment
+                    iv_actual_agent = iv_actual_agent
+          IMPORTING es_return = es_return
+        ).
+        lv_action = gc_action_text-rejected.
+
+      WHEN gc_outcome-rework.
+        rework(
+          EXPORTING iv_decision_reason = iv_comment
+                    iv_actual_agent = iv_actual_agent
+          IMPORTING es_return = es_return
+        ).
+        lv_action = gc_action_text-reworked.
+
+      WHEN OTHERS.
+        raise_workflow_exception( |Invalid outcome: { iv_outcome }| ).
+    ENDCASE.
+
+    "--- Send notification if success ---
+    IF es_return-type = 'S'.
+      DATA(lv_bp_number) = COND #( WHEN iv_outcome = gc_outcome-approve
+                                    THEN mo_leading_object->ms_header-bp_number ).
+      send_notification(
+        iv_action = lv_action
+        iv_bp_number = lv_bp_number
+        iv_agent = iv_actual_agent
+        is_return = es_return
+      ).
+    ENDIF.
+
+  ENDMETHOD.
+
+
+  METHOD raise_workflow_exception.
+    MESSAGE e001(00) WITH iv_message INTO DATA(lv_dummy).
+    RAISE EXCEPTION TYPE cx_swf_flex_ifs_run_exception
+      EXPORTING textid = VALUE #( msgid = sy-msgid msgno = sy-msgno ).
+  ENDMETHOD.
+
+
+  METHOD send_notification.
+    DATA: lv_bp_noti TYPE bu_partner,
+          lv_requester TYPE syuname.
+
+    CHECK is_return-type = 'S'. "Only send if action was successful
+
+    "--- Get BP number for notification ---
+    lv_bp_noti = COND #( WHEN iv_bp_number IS NOT INITIAL
+                         THEN iv_bp_number
+                         ELSE COND #( WHEN mo_leading_object IS BOUND
+                                      THEN mo_leading_object->ms_header-bp_number ) ).
+
+    "--- Fallback: get from DB if still empty ---
+    IF lv_bp_noti IS INITIAL AND iv_action = gc_action_text-approved.
+      SELECT SINGLE bp_number
+        FROM zcust_bp_req_hdr
+        INTO @lv_bp_noti
+        WHERE req_id = @mv_request_id.
+    ENDIF.
+
+    "--- Get requester ---
+    lv_requester = COND #( WHEN mo_leading_object IS BOUND
+                           THEN mo_leading_object->ms_header-created_by
+                           ELSE space ).
+
+    "--- Send notification asynchronously ---
+    CALL FUNCTION 'ZZ_CRP_PUSH_NOTI_AFTER_ACTION'
+      STARTING NEW TASK 'PUSH_NOTI_RT'
+      DESTINATION 'NONE'
+      EXPORTING
+        iv_requester = lv_requester
+        iv_request_id = mv_request_id
+        iv_bp_number = lv_bp_noti
+        iv_action = iv_action
+        iv_agent_name = iv_agent
+      EXCEPTIONS
+        communication_failure = 1
+        system_failure = 2
+        resource_failure = 3
+        OTHERS = 4.
+
+    IF sy-subrc <> 0.
+      "--- Log error but don't fail workflow ---
+      MESSAGE ID sy-msgid TYPE 'I' NUMBER sy-msgno
+        WITH sy-msgv1 sy-msgv2 sy-msgv3 sy-msgv4.
+    ENDIF.
+
+  ENDMETHOD.
+
+
+  METHOD update_request_status.
+    DATA(lv_decider) = COND syuname( WHEN iv_actual_agent IS NOT INITIAL
+                                     THEN iv_actual_agent
+                                     ELSE sy-uname ).
+
+    UPDATE zcust_bp_req_hdr
+      SET status = @iv_status,
+          decision_comments = @iv_decision_reason,
+          decided_by = @lv_decider,
+          decided_on = @sy-uzeit,
+          bp_number = @iv_bp_number
+      WHERE req_id = @mv_request_id.
 
     IF sy-subrc = 0.
-      es_return-type = 'S'.
-      es_return-message = |Request { lv_req_id } sent back for rework|.
+      CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'
+        EXPORTING
+          wait = abap_true.
+
+      es_return = VALUE #( type = 'S'
+                           message = |Request { mv_request_id } updated to { iv_status } status| ).
     ELSE.
-      es_return-type = 'E'.
-      es_return-message = |Error updating request { lv_req_id } to REWORK status|.
+      es_return = VALUE #( type = 'E'
+                           message = |Error updating request { mv_request_id } to { iv_status } status| ).
     ENDIF.
+
   ENDMETHOD.
 ENDCLASS.

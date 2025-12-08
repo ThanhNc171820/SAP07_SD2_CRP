@@ -1,7 +1,7 @@
 *&---------------------------------------------------------------------*
 *& Include          ZPG_FA25SAP07_CRP_F01
 *&---------------------------------------------------------------------*
-
+*-----------------------------------------------------------------------MASS UPLOAD-----------------------------------------------------------------------
 *&---------------------------------------------------------------------*
 *& Form download_template_form
 *&---------------------------------------------------------------------*
@@ -226,6 +226,7 @@ FORM DOWNLOAD_TEMPLATE_FORM .
   APPEND 'LPRIO'         TO LT_REQUIRED.
   APPEND 'VWERK'         TO LT_REQUIRED.
   APPEND 'VSBED'         TO LT_REQUIRED.
+  APPEND 'ZTERM'         TO LT_REQUIRED.
   APPEND 'INCO1'         TO LT_REQUIRED.
   APPEND 'INCO2_L'       TO LT_REQUIRED.
 
@@ -234,6 +235,7 @@ FORM DOWNLOAD_TEMPLATE_FORM .
   APPEND 'AKONT'         TO LT_REQUIRED.
 
   " --- Credit ---
+  APPEND 'LIMIT_RULE'         TO LT_REQUIRED.
   APPEND 'CHECK_RULE'         TO LT_REQUIRED.
   APPEND 'VALID_TO'           TO LT_REQUIRED.
   APPEND 'SEGMENT'            TO LT_REQUIRED.
@@ -385,7 +387,7 @@ FORM DOWNLOAD_TEMPLATE_FORM .
     CHANGING  FILENAME = LV_PATH PATH = LV_DIR FULLPATH = LV_FULL USER_ACTION = LV_USER_ACT ).
 
   IF LV_USER_ACT = CL_GUI_FRONTEND_SERVICES=>ACTION_CANCEL.
-    MESSAGE 'User cancelled' TYPE 'I'.
+    MESSAGE S031(ZCRP_MSG) DISPLAY LIKE 'E'.
     RETURN.
   ENDIF.
 
@@ -393,7 +395,7 @@ FORM DOWNLOAD_TEMPLATE_FORM .
     EXPORTING FILENAME = LV_FULL FILETYPE = 'BIN' BIN_FILESIZE = LV_SIZE
     CHANGING  DATA_TAB = LT_BIN ).
 
-  MESSAGE |Excel template created successfully: { LV_FULL }| TYPE 'S'.
+  MESSAGE S048(ZCRP_MSG) WITH LV_FULL.
 *  PERFORM log_download USING 'MULTISHEET' lv_full 'SUCCESS' 'Formatted Excel template created'.
 ENDFORM.
 *&---------------------------------------------------------------------*
@@ -418,7 +420,7 @@ FORM DO_UPLOAD_XLSX .
     CHANGING  FILE_TABLE = LT_FILETAB RC = LV_RC ).
 
   IF LV_RC = 0.
-    MESSAGE 'No file selected' TYPE 'I'.
+    MESSAGE S049(ZCRP_MSG) DISPLAY LIKE 'E'.
     RETURN.
   ENDIF.
 
@@ -486,6 +488,7 @@ FORM CLEAR_CSV_DATA .
   CLEAR: GT_GEN, GT_FI, GT_SA, GT_CR.
   CLEAR: GT_GEN_ALV, GT_FI_ALV, GT_SA_ALV, GT_CR_ALV.
   CLEAR: GT_CSV_LINES, GV_CSV_FULLPATH.
+  CLEAR: GV_LAST_NUM , GV_IS_INIT  .
 
   "=== Refresh ALV nếu đã khởi tạo ===
   IF GO_ALV_GEN IS BOUND. GO_ALV_GEN->REFRESH_TABLE_DISPLAY( ). ENDIF.
@@ -513,10 +516,73 @@ FORM SAVE_DATA USING IV_TYPE TYPE C.
         LV_REQID   TYPE ZEFA25_REQ_ID,
         LV_SKIP    TYPE I.
 
+  "--- Forbidden save counter & message
+  DATA: LV_SKIP_FORBID TYPE I,
+        LV_MSG_FORBID  TYPE STRING.
+
   DATA: LT_GEN TYPE STANDARD TABLE OF TY_GEN,
         LT_FI  TYPE STANDARD TABLE OF TY_FI,
         LT_SA  TYPE STANDARD TABLE OF TY_SA,
         LT_CR  TYPE STANDARD TABLE OF TY_CR.
+
+  "=== Error table snapshot cho các field bị cấm ===
+  DATA: LT_ERR_GEN TYPE STANDARD TABLE OF ZCUST_BP_STG_ERR,
+        LT_ERR_FI  TYPE STANDARD TABLE OF ZCUST_BP_STG_ERR,
+        LT_ERR_SA  TYPE STANDARD TABLE OF ZCUST_BP_STG_ERR,
+        LT_ERR_CR  TYPE STANDARD TABLE OF ZCUST_BP_STG_ERR.
+
+*--------------------------------------------------------------------*
+* 0️⃣  Load error records (forbidden fields) từ ZCUST_BP_STG_ERR
+*--------------------------------------------------------------------*
+  " GEN: REQ_ID, CREATED_BY/AT, CHANGED_BY/AT
+  SELECT REQ_ID, FIELD_NAME
+    FROM ZCUST_BP_STG_ERR
+    INTO CORRESPONDING FIELDS OF TABLE @LT_ERR_GEN
+    WHERE CREATED_BY = @SY-UNAME
+      AND TABLE_NAME = 'GEN'
+      AND FIELD_NAME IN ( 'REQ_ID',
+                          'CREATED_BY',
+                          'CREATED_AT',
+                          'CHANGED_BY',
+                          'CHANGED_AT' ).
+
+  " FI
+  SELECT REQ_ID, FIELD_NAME
+    FROM ZCUST_BP_STG_ERR
+    INTO CORRESPONDING FIELDS OF TABLE @LT_ERR_FI
+    WHERE CREATED_BY = @SY-UNAME
+      AND TABLE_NAME = 'FI'
+      AND FIELD_NAME IN ( 'REQ_ID',
+                          'CREATED_BY',
+                          'CREATED_AT',
+                          'CHANGED_BY',
+                          'CHANGED_AT' ).
+
+  " SA
+  SELECT REQ_ID, FIELD_NAME
+    FROM ZCUST_BP_STG_ERR
+    INTO CORRESPONDING FIELDS OF TABLE @LT_ERR_SA
+    WHERE CREATED_BY = @SY-UNAME
+      AND TABLE_NAME = 'SA'
+      AND FIELD_NAME IN ( 'REQ_ID',
+                          'CREATED_BY',
+                          'CREATED_AT',
+                          'CHANGED_BY',
+                          'CHANGED_AT' ).
+
+  " CR: level 1 + level 2 (RATING_CHG_DATE, PARTNER)
+  SELECT REQ_ID, FIELD_NAME
+    FROM ZCUST_BP_STG_ERR
+    INTO CORRESPONDING FIELDS OF TABLE @LT_ERR_CR
+    WHERE CREATED_BY = @SY-UNAME
+      AND TABLE_NAME = 'CR'
+      AND FIELD_NAME IN ( 'REQ_ID',
+                          'CREATED_BY',
+                          'CREATED_AT',
+                          'CHANGED_BY',
+                          'CHANGED_AT',
+                          'PARTNER',
+                          'RATING_CHG_DATE' ).
 
 *--------------------------------------------------------------------*
 * 1️⃣  Đồng bộ từ ALV về staging nội bộ theo scope
@@ -526,6 +592,8 @@ FORM SAVE_DATA USING IV_TYPE TYPE C.
       APPEND INITIAL LINE TO LT_GEN ASSIGNING FIELD-SYMBOL(<G_STG>).
       MOVE-CORRESPONDING <G_ALV> TO <G_STG>.
     ENDLOOP.
+    CLEAR GT_GEN.
+    GT_GEN = LT_GEN.
   ENDIF.
 
   IF IV_TYPE = 'FI' OR IV_TYPE = 'ALL'.
@@ -533,6 +601,8 @@ FORM SAVE_DATA USING IV_TYPE TYPE C.
       APPEND INITIAL LINE TO LT_FI ASSIGNING FIELD-SYMBOL(<F_STG>).
       MOVE-CORRESPONDING <F_ALV> TO <F_STG>.
     ENDLOOP.
+    CLEAR GT_FI.
+    GT_FI = LT_FI.
   ENDIF.
 
   IF IV_TYPE = 'SA' OR IV_TYPE = 'ALL'.
@@ -540,6 +610,8 @@ FORM SAVE_DATA USING IV_TYPE TYPE C.
       APPEND INITIAL LINE TO LT_SA ASSIGNING FIELD-SYMBOL(<S_STG>).
       MOVE-CORRESPONDING <S_ALV> TO <S_STG>.
     ENDLOOP.
+    CLEAR GT_SA.
+    GT_SA = LT_SA.
   ENDIF.
 
   IF IV_TYPE = 'CR' OR IV_TYPE = 'ALL'.
@@ -547,6 +619,8 @@ FORM SAVE_DATA USING IV_TYPE TYPE C.
       APPEND INITIAL LINE TO LT_CR ASSIGNING FIELD-SYMBOL(<C_STG>).
       MOVE-CORRESPONDING <C_ALV> TO <C_STG>.
     ENDLOOP.
+    CLEAR GT_CR.
+    GT_CR = LT_CR.
   ENDIF.
 
 *--------------------------------------------------------------------*
@@ -558,13 +632,24 @@ FORM SAVE_DATA USING IV_TYPE TYPE C.
 * --- GEN UPSERT / UPDATE ---
 *--------------------------------------------------------------------*
   IF LT_GEN IS NOT INITIAL.
-    " lấy full dòng trong DB để so sánh field-level
     SELECT * FROM ZCUST_BP_STG_GEN
       FOR ALL ENTRIES IN @LT_GEN
       WHERE REQ_ID = @LT_GEN-REQ_ID
       INTO TABLE @DATA(LT_GEN_DB).   " type table of TY_GEN
 
     LOOP AT LT_GEN ASSIGNING FIELD-SYMBOL(<GEN>).
+
+      "❗ Check forbidden save theo error table
+      READ TABLE LT_ERR_GEN WITH KEY REQ_ID = <GEN>-REQ_ID TRANSPORTING NO FIELDS.
+      IF SY-SUBRC = 0.
+        LV_SKIP_FORBID += 1.
+        LV_FAILED = ABAP_TRUE.
+        LV_MSG_FORBID = LV_MSG_FORBID &&
+          |GEN - REQ_ID { <GEN>-REQ_ID } skipped: system fields modified.| &&
+          CL_ABAP_CHAR_UTILITIES=>NEWLINE.
+        CONTINUE.
+      ENDIF.
+
       READ TABLE LT_GEN_DB WITH KEY REQ_ID = <GEN>-REQ_ID INTO DATA(LS_DB_GEN).
 
       CASE GV_UPLOAD_MODE.
@@ -596,7 +681,6 @@ FORM SAVE_DATA USING IV_TYPE TYPE C.
           <GEN>-CHANGED_BY = SY-UNAME.
           <GEN>-CHANGED_AT = SY-DATUM.
 
-          " 🔎 Log chi tiết từng field thay đổi trước khi UPDATE
           ZCL_FA25SAP07_LOGGER=>CHA_LOG_FIELD_CHANGE(
             IV_REQID   = <GEN>-REQ_ID
             IV_ACTION  = 'RESUBMIT'
@@ -624,6 +708,18 @@ FORM SAVE_DATA USING IV_TYPE TYPE C.
       INTO TABLE @DATA(LT_FI_DB).    " type table of TY_FI
 
     LOOP AT LT_FI ASSIGNING FIELD-SYMBOL(<FI>).
+
+      "❗ Forbidden save
+      READ TABLE LT_ERR_FI WITH KEY REQ_ID = <FI>-REQ_ID TRANSPORTING NO FIELDS.
+      IF SY-SUBRC = 0.
+        LV_SKIP_FORBID += 1.
+        LV_FAILED = ABAP_TRUE.
+        LV_MSG_FORBID = LV_MSG_FORBID &&
+          |FI  - REQ_ID { <FI>-REQ_ID } skipped: system fields modified.| &&
+          CL_ABAP_CHAR_UTILITIES=>NEWLINE.
+        CONTINUE.
+      ENDIF.
+
       READ TABLE LT_FI_DB WITH KEY REQ_ID = <FI>-REQ_ID INTO DATA(LS_DB_FI).
 
       CASE GV_UPLOAD_MODE.
@@ -655,7 +751,6 @@ FORM SAVE_DATA USING IV_TYPE TYPE C.
           <FI>-CHANGED_BY = SY-UNAME.
           <FI>-CHANGED_AT = SY-DATUM.
 
-          " 🔎 Log diff field-level
           ZCL_FA25SAP07_LOGGER=>CHA_LOG_FIELD_CHANGE(
             IV_REQID   = <FI>-REQ_ID
             IV_ACTION  = 'RESUBMIT'
@@ -683,6 +778,18 @@ FORM SAVE_DATA USING IV_TYPE TYPE C.
       INTO TABLE @DATA(LT_SA_DB).    " type table of TY_SA
 
     LOOP AT LT_SA ASSIGNING FIELD-SYMBOL(<SA>).
+
+      "❗ Forbidden save
+      READ TABLE LT_ERR_SA WITH KEY REQ_ID = <SA>-REQ_ID TRANSPORTING NO FIELDS.
+      IF SY-SUBRC = 0.
+        LV_SKIP_FORBID += 1.
+        LV_FAILED = ABAP_TRUE.
+        LV_MSG_FORBID = LV_MSG_FORBID &&
+          |SA  - REQ_ID { <SA>-REQ_ID } skipped: system fields modified.| &&
+          CL_ABAP_CHAR_UTILITIES=>NEWLINE.
+        CONTINUE.
+      ENDIF.
+
       READ TABLE LT_SA_DB WITH KEY REQ_ID = <SA>-REQ_ID INTO DATA(LS_DB_SA).
 
       CASE GV_UPLOAD_MODE.
@@ -714,7 +821,6 @@ FORM SAVE_DATA USING IV_TYPE TYPE C.
           <SA>-CHANGED_BY = SY-UNAME.
           <SA>-CHANGED_AT = SY-DATUM.
 
-          " 🔎 Log diff field-level
           ZCL_FA25SAP07_LOGGER=>CHA_LOG_FIELD_CHANGE(
             IV_REQID   = <SA>-REQ_ID
             IV_ACTION  = 'RESUBMIT'
@@ -742,6 +848,18 @@ FORM SAVE_DATA USING IV_TYPE TYPE C.
       INTO TABLE @DATA(LT_CR_DB).
 
     LOOP AT LT_CR ASSIGNING FIELD-SYMBOL(<CR>).
+
+      "❗ Forbidden save (REQ_ID, CREATED/CHANGED, PARTNER, RATING_CHG_DATE)
+      READ TABLE LT_ERR_CR WITH KEY REQ_ID = <CR>-REQ_ID TRANSPORTING NO FIELDS.
+      IF SY-SUBRC = 0.
+        LV_SKIP_FORBID += 1.
+        LV_FAILED = ABAP_TRUE.
+        LV_MSG_FORBID = LV_MSG_FORBID &&
+          |CR  - REQ_ID { <CR>-REQ_ID } skipped: system fields modified.| &&
+          CL_ABAP_CHAR_UTILITIES=>NEWLINE.
+        CONTINUE.
+      ENDIF.
+
       READ TABLE LT_CR_DB WITH KEY REQ_ID = <CR>-REQ_ID INTO DATA(LS_DB_CR).
 
       CASE GV_UPLOAD_MODE.
@@ -837,7 +955,7 @@ FORM SAVE_DATA USING IV_TYPE TYPE C.
       LS_TAX_NEW-REQ_ID     = <SA_ROW>-REQ_ID.
       LS_TAX_NEW-ALAND      = LV_ALAND.
       LS_TAX_NEW-TATYP      = LS_TSTL-TATYP.
-      LS_TAX_NEW-TAXKD      = SPACE.
+      LS_TAX_NEW-TAXKD      = '0'.
       LS_TAX_NEW-CREATED_BY = SY-UNAME.
       LS_TAX_NEW-CREATED_AT = SY-DATUM.
       LS_TAX_NEW-CHANGED_BY = SY-UNAME.
@@ -852,12 +970,14 @@ FORM SAVE_DATA USING IV_TYPE TYPE C.
   ENDIF.
 
   COMMIT WORK AND WAIT.
-
 *--------------------------------------------------------------------*
 * 4️⃣  Thông báo kết quả
 *--------------------------------------------------------------------*
   IF IV_TYPE = 'ALL'.
-    LV_TOTAL = LV_INS_GEN + LV_UPD_GEN + LV_INS_FI + LV_UPD_FI + LV_INS_SA + LV_UPD_SA + LV_INS_CR  + LV_UPD_CR.
+    LV_TOTAL = LV_INS_GEN + LV_UPD_GEN +
+               LV_INS_FI  + LV_UPD_FI  +
+               LV_INS_SA  + LV_UPD_SA  +
+               LV_INS_CR  + LV_UPD_CR.
 
     DATA(LV_MSG) =
       |GEN: { LV_INS_GEN } inserted, { LV_UPD_GEN } updated{ CL_ABAP_CHAR_UTILITIES=>NEWLINE }| &&
@@ -868,7 +988,17 @@ FORM SAVE_DATA USING IV_TYPE TYPE C.
       |Total processed: { LV_TOTAL } lines.|.
 
     IF LV_SKIP > 0.
-      LV_MSG = LV_MSG && |{ CL_ABAP_CHAR_UTILITIES=>NEWLINE }{ LV_SKIP } record(s) skipped due to permission check.| .
+      LV_MSG = LV_MSG && |{ CL_ABAP_CHAR_UTILITIES=>NEWLINE }{ LV_SKIP } record(s) skipped due to permission check (owner).|.
+    ENDIF.
+
+    IF LV_SKIP_FORBID > 0.
+      LV_MSG = LV_MSG && |{ CL_ABAP_CHAR_UTILITIES=>NEWLINE }{ LV_SKIP_FORBID } record(s) skipped due to forbidden system fields being modified.|.
+
+      IF LV_MSG_FORBID IS NOT INITIAL.
+        LV_MSG = LV_MSG && CL_ABAP_CHAR_UTILITIES=>NEWLINE &&
+                 |Details:| && CL_ABAP_CHAR_UTILITIES=>NEWLINE &&
+                 LV_MSG_FORBID.
+      ENDIF.
     ENDIF.
 
     IF LV_FAILED = ABAP_TRUE.
@@ -882,87 +1012,70 @@ FORM SAVE_DATA USING IV_TYPE TYPE C.
 
 ENDFORM.
 *&---------------------------------------------------------------------*
-*& Form record_history_data
+*& Form SAVE_WORK
 *&---------------------------------------------------------------------*
-FORM RECORD_HISTORY_DATA.
-  DATA: LT_REQIDS   TYPE STANDARD TABLE OF ZEFA25_REQ_ID WITH DEFAULT KEY,
-        LV_CNT_GEN  TYPE I,
-        LV_CNT_FI   TYPE I,
-        LV_CNT_SA   TYPE I,
-        LV_CNT_CR   TYPE I,
-        LV_RECID_EX TYPE ZEFA25_REQ_ID,
-        LV_UNAME    TYPE STRING.
+FORM SAVE_WORK USING IV_TYPE.
 
-  LV_UNAME    = SY-UNAME.
-  LV_RECID_EX = |REC{ LV_UNAME }|.
-  IF STRLEN( LV_RECID_EX ) > 12.
-    LV_RECID_EX = |REC{ LV_UNAME(9) }|.
+  "================ GEN ====================
+  IF IV_TYPE = 'GEN' OR IV_TYPE = 'ALL'.
+
+    CLEAR GT_GEN.
+
+    DATA LS_GEN_ALV TYPE TY_GEN_ALV.
+    DATA LS_GEN     TYPE TY_GEN.
+
+    LOOP AT GT_GEN_ALV INTO LS_GEN_ALV.
+      MOVE-CORRESPONDING LS_GEN_ALV TO LS_GEN.
+      APPEND LS_GEN TO GT_GEN.
+    ENDLOOP.
+
   ENDIF.
 
-  SELECT DISTINCT REQ_ID
-    FROM ZCUST_BP_LOG
-    WHERE UNAME  = @SY-UNAME
-      AND REQ_ID IS NOT NULL
-      AND REQ_ID <> ''
-      AND REQ_ID <> @LV_RECID_EX
-    INTO TABLE @LT_REQIDS.
+  "================ FI ====================
+  IF IV_TYPE = 'FI' OR IV_TYPE = 'ALL'.
 
-  IF LT_REQIDS IS INITIAL.
-    CLEAR: GT_GEN, GT_FI, GT_SA, GT_CR.
-    IF GO_ALV_GEN IS BOUND. GO_ALV_GEN->REFRESH_TABLE_DISPLAY( ). ENDIF.
-    IF GO_ALV_FI  IS BOUND. GO_ALV_FI->REFRESH_TABLE_DISPLAY( ). ENDIF.
-    IF GO_ALV_SA  IS BOUND. GO_ALV_SA->REFRESH_TABLE_DISPLAY( ). ENDIF.
-    IF GO_ALV_CR  IS BOUND. GO_ALV_CR->REFRESH_TABLE_DISPLAY( ). ENDIF.
-    LOG-POINT ID ZBP_UPL SUBKEY 'RECORD_EMPTY' FIELDS SY-UNAME.
-    PERFORM LOG_RECORD USING 'FAILED'.
-    MESSAGE S000(00) WITH |Không tìm thấy lịch sử dữ liệu của { SY-UNAME }.|.
-    RETURN.
+    CLEAR GT_FI.
+
+    DATA LS_FI_ALV TYPE TY_FI_ALV.
+    DATA LS_FI     TYPE TY_FI.
+
+    LOOP AT GT_FI_ALV INTO LS_FI_ALV.
+      MOVE-CORRESPONDING LS_FI_ALV TO LS_FI.
+      APPEND LS_FI TO GT_FI.
+    ENDLOOP.
+
   ENDIF.
 
-  "2) Load dữ liệu staging theo danh sách REQ_ID
-  CLEAR: GT_GEN, GT_FI, GT_SA, GT_CR.
+  "================ SA ====================
+  IF IV_TYPE = 'SA' OR IV_TYPE = 'ALL'.
 
-  SELECT * FROM ZCUST_BP_STG_GEN
-    FOR ALL ENTRIES IN @LT_REQIDS
-    WHERE REQ_ID = @LT_REQIDS-TABLE_LINE
-    INTO TABLE @GT_GEN.
-  IF SY-SUBRC = 0. SORT GT_GEN BY REQ_ID . LV_CNT_GEN = LINES( GT_GEN ). ENDIF.
+    CLEAR GT_SA.
 
-  SELECT * FROM ZCUST_BP_STG_FI
-    FOR ALL ENTRIES IN @LT_REQIDS
-    WHERE REQ_ID = @LT_REQIDS-TABLE_LINE
-    INTO TABLE @GT_FI.
-  IF SY-SUBRC = 0. SORT GT_FI BY REQ_ID . LV_CNT_FI = LINES( GT_FI ). ENDIF.
+    DATA LS_SA_ALV TYPE TY_SA_ALV.
+    DATA LS_SA     TYPE TY_SA.
 
-  SELECT * FROM ZCUST_BP_STG_SA
-    FOR ALL ENTRIES IN @LT_REQIDS
-    WHERE REQ_ID = @LT_REQIDS-TABLE_LINE
-    INTO TABLE @GT_SA.
-  IF SY-SUBRC = 0. SORT GT_SA BY REQ_ID . LV_CNT_SA = LINES( GT_SA ). ENDIF.
+    LOOP AT GT_SA_ALV INTO LS_SA_ALV.
+      MOVE-CORRESPONDING LS_SA_ALV TO LS_SA.
+      APPEND LS_SA TO GT_SA.
+    ENDLOOP.
 
-  SELECT * FROM ZCUST_BP_STG_CR
-     FOR ALL ENTRIES IN @LT_REQIDS
-     WHERE REQ_ID = @LT_REQIDS-TABLE_LINE
-     INTO TABLE @GT_CR.
-  IF SY-SUBRC = 0.
-    SORT GT_CR BY REQ_ID.
-    LV_CNT_CR = LINES( GT_CR ).
   ENDIF.
 
-  IF GO_ALV_GEN IS BOUND. GO_ALV_GEN->REFRESH_TABLE_DISPLAY( ). ENDIF.
-  IF GO_ALV_FI  IS BOUND. GO_ALV_FI->REFRESH_TABLE_DISPLAY( ). ENDIF.
-  IF GO_ALV_SA  IS BOUND. GO_ALV_SA->REFRESH_TABLE_DISPLAY( ). ENDIF.
-  IF GO_ALV_CR  IS BOUND. GO_ALV_CR->REFRESH_TABLE_DISPLAY( ). ENDIF.
+  "================ CR ====================
+  IF IV_TYPE = 'CR' OR IV_TYPE = 'ALL'.
 
-  "3) Ghi log RECORD với REQ_ID cố định của user ('REC' + UNAME)
-  LOG-POINT ID ZBP_UPL SUBKEY 'RECORD_OK' FIELDS SY-UNAME LINES( LT_REQIDS ).
-  PERFORM LOG_RECORD USING 'SUCCESS'.
+    CLEAR GT_CR.
 
-  DATA: LV_HIST  TYPE STRING.
+    DATA LS_CR_ALV TYPE TY_CR_ALV.
+    DATA LS_CR     TYPE TY_CR.
 
-  LV_HIST = |Người dùng { SY-UNAME } đã tải lại lịch sử dữ liệu thành công.|.
+    LOOP AT GT_CR_ALV INTO LS_CR_ALV.
+      MOVE-CORRESPONDING LS_CR_ALV TO LS_CR.
+      APPEND LS_CR TO GT_CR.
+    ENDLOOP.
 
-  PERFORM POPUP_INFO USING 'Đã tải lịch sử' LV_HIST.
+  ENDIF.
+
 ENDFORM.
 *&---------------------------------------------------------------------*
 *& Form validate_field for mass upload
@@ -975,310 +1088,918 @@ FORM VALIDATE_FIELD USING IV_TYPE TYPE C.
         LV_ERRCNT  TYPE I,
         LV_CHECKED TYPE I.
 
-  CLEAR: ZCL_FA25SAP07_VALIDATOR=>GT_ERROR.
+  CLEAR ZCL_FA25SAP07_VALIDATOR=>GT_ERROR.
 
   CASE IV_TYPE.
-    WHEN 'GEN'.
-      CLEAR ZCL_FA25SAP07_VALIDATOR=>GT_ERROR.
-      "=== Đồng bộ từ ALV về staging ===
-      CLEAR GT_GEN.
-      LOOP AT GT_GEN_ALV ASSIGNING FIELD-SYMBOL(<ALV>).
-        APPEND INITIAL LINE TO GT_GEN ASSIGNING FIELD-SYMBOL(<STG>).
-        MOVE-CORRESPONDING <ALV> TO <STG>.
-      ENDLOOP.
 
-      "------------------------------------------------------------
+      "==================================================================
+      " GEN
+      "==================================================================
+    WHEN 'GEN'.
+
+      CLEAR ZCL_FA25SAP07_VALIDATOR=>GT_ERROR.
+*      CLEAR gt_gen.
+*
+*      " Đồng bộ từ ALV về staging GEN
+*      LOOP AT gt_gen_alv ASSIGNING FIELD-SYMBOL(<alv_gen>).
+*        APPEND INITIAL LINE TO gt_gen ASSIGNING FIELD-SYMBOL(<gen>).
+*        MOVE-CORRESPONDING <alv_gen> TO <gen>.
+*      ENDLOOP.
+
       " Validate GENERAL DATA
-      "------------------------------------------------------------
-      LOOP AT GT_GEN ASSIGNING FIELD-SYMBOL(<GEN>).
-        LV_CHECKED += 1. LV_LINE = SY-TABIX. LV_REQID = <GEN>-REQ_ID.
+      LOOP AT GT_GEN_ALV ASSIGNING FIELD-SYMBOL(<GEN>).
+        LV_CHECKED += 1.
+        LV_LINE  = SY-TABIX.
+        LV_REQID = <GEN>-REQ_ID.
+
+        IF gv_upload_mode = '2'.
+          <gen>-changed_by = sy-uname.
+          <gen>-changed_at = sy-datum.
+
+          DATA(ls_db_gen) = VALUE zcust_bp_stg_gen( ).
+
+            SELECT SINGLE *
+              FROM zcust_bp_stg_gen
+              INTO @ls_db_gen
+              WHERE req_id = @<gen>-req_id.
+
+            IF sy-subrc = 0.
+
+              IF ls_db_gen-created_by IS NOT INITIAL.
+                <gen>-created_by = ls_db_gen-created_by.
+              ENDIF.
+
+              IF ls_db_gen-created_at IS NOT INITIAL.
+                <gen>-created_at = ls_db_gen-created_at.
+              ENDIF.
+
+          IF <gen>-created_by IS NOT INITIAL
+             AND <gen>-created_by <> <gen>-changed_by.
+
+            zcl_fa25sap07_validator=>add_error(
+              iv_reqid = lv_reqid
+              iv_field = 'CHANGED_BY'
+              iv_msg   = |Only owner { <gen>-created_by } can resubmit this request.|
+            ).
+
+          ENDIF.
+            ENDIF.
+        ENDIF.
 
         "--- Required fields ---
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'BP_TYPE'        IV_VALUE = CONV STRING( <GEN>-BP_TYPE )        IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'GROUPING'       IV_VALUE = CONV STRING( <GEN>-GROUPING )       IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'CUSTOMER_ROLE'  IV_VALUE = CONV STRING( <GEN>-CUSTOMER_ROLE )  IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'STREET'         IV_VALUE = CONV STRING( <GEN>-STREET )         IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'HOUSE_NUM'      IV_VALUE = CONV STRING( <GEN>-HOUSE_NUM )      IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'POST_CODE'      IV_VALUE = CONV STRING( <GEN>-POST_CODE )      IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'CITY1'          IV_VALUE = CONV STRING( <GEN>-CITY1 )          IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'COUNTRY'        IV_VALUE = CONV STRING( <GEN>-COUNTRY )        IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'REGION'         IV_VALUE = CONV STRING( <GEN>-REGION )         IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'LANGU'          IV_VALUE = CONV STRING( <GEN>-LANGU )          IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'TEL_NUMBER'     IV_VALUE = CONV STRING( <GEN>-TEL_NUMBER )     IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-*    zcl_fa25sap07_validator=>check_required( iv_field = 'ADDR_VALID_FROM' iv_value = CONV string( <gen>-addr_valid_from ) iv_reqid = lv_reqid iv_line = lv_line ).
+        IF <GEN>-BP_TYPE IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'BP_TYPE'
+            iv_value = CONV string( <GEN>-BP_TYPE )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ELSE.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_GEN' IV_FIELD = 'BP_TYPE'   IV_VALUE = CONV STRING( <GEN>-BP_TYPE )   IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ENDIF.
 
-        "--- Domain checks ---
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_GEN' IV_FIELD = 'BP_TYPE'   IV_VALUE = CONV STRING( <GEN>-BP_TYPE )   IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_GEN' IV_FIELD = 'GROUPING'  IV_VALUE = CONV STRING( <GEN>-GROUPING )  IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_GEN' IV_FIELD = 'POST_CODE' IV_VALUE = CONV STRING( <GEN>-POST_CODE ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_GEN' IV_FIELD = 'COUNTRY'   IV_VALUE = CONV STRING( <GEN>-COUNTRY )   IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_GEN' IV_FIELD = 'REGION'    IV_VALUE = CONV STRING( <GEN>-REGION )    IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_GEN' IV_FIELD = 'LANGU'     IV_VALUE = CONV STRING( <GEN>-LANGU )     IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        IF <GEN>-GROUPING IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'GROUPING'
+            iv_value = CONV string( <GEN>-GROUPING )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ELSE.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_GEN' IV_FIELD = 'GROUPING'  IV_VALUE = CONV STRING( <GEN>-GROUPING )  IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ENDIF.
 
+        IF <GEN>-CUSTOMER_ROLE IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'CUSTOMER_ROLE'
+            iv_value = CONV string( <GEN>-CUSTOMER_ROLE )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ENDIF.
+
+        IF <GEN>-TITLE IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'TITLE'
+            iv_value = CONV string( <GEN>-TITLE )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ENDIF.
+
+        IF <GEN>-STREET IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'STREET'
+            iv_value = CONV string( <GEN>-STREET )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ENDIF.
+
+        IF <GEN>-HOUSE_NUM IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'HOUSE_NUM'
+            iv_value = CONV string( <GEN>-HOUSE_NUM )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ENDIF.
+
+        IF <GEN>-POST_CODE IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'POST_CODE'
+            iv_value = CONV string( <GEN>-POST_CODE )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ELSE.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_GEN' IV_FIELD = 'POST_CODE' IV_VALUE = CONV STRING( <GEN>-POST_CODE ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ENDIF.
+
+        IF <GEN>-CITY1 IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'CITY1'
+            iv_value = CONV string( <GEN>-CITY1 )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ENDIF.
+
+        IF <GEN>-COUNTRY IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'COUNTRY'
+            iv_value = CONV string( <GEN>-COUNTRY )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ELSE.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_GEN' IV_FIELD = 'COUNTRY'   IV_VALUE = CONV STRING( <GEN>-COUNTRY )   IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ENDIF.
+
+        IF <GEN>-REGION IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'REGION'
+            iv_value = CONV string( <GEN>-REGION )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ELSE.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_GEN' IV_FIELD = 'REGION'    IV_VALUE = CONV STRING( <GEN>-REGION )    IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ENDIF.
+
+        IF <GEN>-LANGU IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'LANGU'
+            iv_value = CONV string( <GEN>-LANGU )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ELSE.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_GEN' IV_FIELD = 'LANGU'     IV_VALUE = CONV STRING( <GEN>-LANGU )     IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ENDIF.
+
+        IF <GEN>-TEL_NUMBER IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'TEL_NUMBER'
+            iv_value = CONV string( <GEN>-TEL_NUMBER )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ENDIF.
+        "--- Customer Role ---
+        CASE <GEN>-BP_TYPE.
+          WHEN '1'.
+            IF <GEN>-CUSTOMER_ROLE <> 'Person' AND <GEN>-CUSTOMER_ROLE IS NOT INITIAL.
+              ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
+                IV_REQID = LV_REQID IV_FIELD = 'CUSTOMER_ROLE'
+                IV_MSG   = |Customer role need to be Person if BP category is 1| ).
+            ENDIF.
+          WHEN '2'.
+            IF <GEN>-CUSTOMER_ROLE <> 'Organization' AND <GEN>-CUSTOMER_ROLE IS NOT INITIAL.
+              ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
+                IV_REQID = LV_REQID IV_FIELD = 'CUSTOMER_ROLE'
+                IV_MSG   = |Customer role need to be Organization if BP category is 2| ).
+            ENDIF.
+          WHEN '3'.
+            IF <GEN>-CUSTOMER_ROLE <> 'Group' AND <GEN>-CUSTOMER_ROLE IS NOT INITIAL.
+              ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
+                IV_REQID = LV_REQID IV_FIELD = 'CUSTOMER_ROLE'
+                IV_MSG   = |Customer role need to be Group if BP category is 3| ).
+            ENDIF.
+        ENDCASE.
         "--- Title logic ---
         CASE <GEN>-BP_TYPE.
           WHEN '1' OR '3'. "Person / Group
-            IF <GEN>-TITLE IS INITIAL OR ( <GEN>-TITLE <> 'Mr.' AND <GEN>-TITLE <> 'Ms.' ).
-              ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR( IV_REQID = LV_REQID IV_FIELD = 'TITLE'
-                IV_MSG = |For BP Type { <GEN>-BP_TYPE }, Title must be 'Mr.' or 'Ms.'.| ).
+            IF <GEN>-TITLE IS NOT INITIAL AND ( <GEN>-TITLE <> 'Mr.' AND <GEN>-TITLE <> 'Ms.' ).
+              ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
+                IV_REQID = LV_REQID IV_FIELD = 'TITLE'
+                IV_MSG   = |For BP Type { <GEN>-BP_TYPE }, Title must be 'Mr.' or 'Ms.'.| ).
             ENDIF.
           WHEN '2'. "Organization
-            IF <GEN>-TITLE <> 'Company'.
-              ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR( IV_REQID = LV_REQID IV_FIELD = 'TITLE'
-                IV_MSG = |For Organization (Type 2), Title must be 'Company' only.| ).
+            IF <GEN>-TITLE <> 'Company' AND <GEN>-TITLE IS NOT INITIAL.
+              ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
+                IV_REQID = LV_REQID IV_FIELD = 'TITLE'
+                IV_MSG   = |For Organization (Type 2), Title must be 'Company' only.| ).
             ENDIF.
         ENDCASE.
 
-        "--- Name logic by BP Type ---
+        "--- Name logic ---
         CASE <GEN>-BP_TYPE.
           WHEN '1'.
             IF <GEN>-FIRST_NAME IS INITIAL OR <GEN>-LAST_NAME IS INITIAL.
-              ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR( IV_REQID = LV_REQID IV_FIELD = 'FIRST_NAME'
-                IV_MSG = |For Person, First and Last Name are mandatory.| ).
+              ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
+                IV_REQID = LV_REQID IV_FIELD = 'FIRST_NAME'
+                IV_MSG   = |For Person, First and Last Name are mandatory.| ).
             ENDIF.
             IF <GEN>-NAME1 IS NOT INITIAL OR <GEN>-NAME2 IS NOT INITIAL.
-              ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR( IV_REQID = LV_REQID IV_FIELD = 'NAME1'
-                IV_MSG = |For Person, Name1/Name2 must be blank.| ).
+              ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
+                IV_REQID = LV_REQID IV_FIELD = 'NAME1'
+                IV_MSG   = |For Person, Name1/Name2 must be blank.| ).
             ENDIF.
           WHEN '2' OR '3'.
             IF <GEN>-NAME1 IS INITIAL.
-              ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR( IV_REQID = LV_REQID IV_FIELD = 'NAME1'
-                IV_MSG = |For Organization/Group, Name1 is required.| ).
+              ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
+                IV_REQID = LV_REQID IV_FIELD = 'NAME1'
+                IV_MSG   = |For Organization/Group, Name1 is required.| ).
             ENDIF.
             IF <GEN>-FIRST_NAME IS NOT INITIAL OR <GEN>-LAST_NAME IS NOT INITIAL.
-              ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR( IV_REQID = LV_REQID IV_FIELD = 'FIRST_NAME'
-                IV_MSG = |For Organization/Group, First/Last Name must be blank.| ).
+              ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
+                IV_REQID = LV_REQID IV_FIELD = 'FIRST_NAME'
+                IV_MSG   = |For Organization/Group, First/Last Name must be blank.| ).
             ENDIF.
         ENDCASE.
 
-        "--- Check length & special (text/contact) ---
+        "--- Length & special ---
         ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'NAME1'      IV_VALUE = CONV STRING( <GEN>-NAME1 )      IV_MAXLEN = 40 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'NAME1'      IV_VALUE = CONV STRING( <GEN>-NAME1 )      IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'NAME1'      IV_VALUE = CONV STRING( <GEN>-NAME1 )                   IV_REQID = LV_REQID IV_LINE = LV_LINE ).
         ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'NAME2'      IV_VALUE = CONV STRING( <GEN>-NAME2 )      IV_MAXLEN = 40 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'NAME2'      IV_VALUE = CONV STRING( <GEN>-NAME2 )      IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'FIRST_NAME'  IV_VALUE = CONV STRING( <GEN>-FIRST_NAME )  IV_MAXLEN = 40 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'FIRST_NAME'  IV_VALUE = CONV STRING( <GEN>-FIRST_NAME )  IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'LAST_NAME'   IV_VALUE = CONV STRING( <GEN>-LAST_NAME )   IV_MAXLEN = 40 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'LAST_NAME'   IV_VALUE = CONV STRING( <GEN>-LAST_NAME )   IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'STREET'  IV_VALUE = CONV STRING( <GEN>-STREET )  IV_MAXLEN = 60  IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'EMAIL'   IV_VALUE = CONV STRING( <GEN>-EMAIL )   IV_MAXLEN = 241 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'TEL_NUMBER' IV_VALUE = CONV STRING( <GEN>-TEL_NUMBER ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-      ENDLOOP.
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'NAME2'      IV_VALUE = CONV STRING( <GEN>-NAME2 )                   IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'FIRST_NAME' IV_VALUE = CONV STRING( <GEN>-FIRST_NAME ) IV_MAXLEN = 40 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'FIRST_NAME' IV_VALUE = CONV STRING( <GEN>-FIRST_NAME )              IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'LAST_NAME'  IV_VALUE = CONV STRING( <GEN>-LAST_NAME )  IV_MAXLEN = 40 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'LAST_NAME'  IV_VALUE = CONV STRING( <GEN>-LAST_NAME )               IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'STREET'     IV_VALUE = CONV STRING( <GEN>-STREET )     IV_MAXLEN = 60 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'EMAIL'      IV_VALUE = CONV STRING( <GEN>-EMAIL )      IV_MAXLEN = 241 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'TEL_NUMBER' IV_VALUE = CONV STRING( <GEN>-TEL_NUMBER )             IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'COMPLIMENTS' IV_VALUE = CONV string( <gen>-compliments ) IV_MAXLEN = 50 IV_REQID = lv_reqid IV_LINE = lv_line ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'COMPLIMENTS' IV_VALUE = CONV string( <gen>-compliments )                IV_REQID = lv_reqid IV_LINE = lv_line ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'SORT1' IV_VALUE = CONV string( <gen>-sort1 ) IV_MAXLEN = 20 IV_REQID = lv_reqid IV_LINE = lv_line ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'SORT1' IV_VALUE = CONV string( <gen>-sort1 )             IV_REQID = lv_reqid IV_LINE = lv_line ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'SORT2' IV_VALUE = CONV string( <gen>-sort2 ) IV_MAXLEN = 20 IV_REQID = lv_reqid IV_LINE = lv_line ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'SORT2' IV_VALUE = CONV string( <gen>-sort2 )             IV_REQID = lv_reqid IV_LINE = lv_line ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'CITY1' IV_VALUE = CONV string( <gen>-city1 ) IV_MAXLEN = 40 IV_REQID = lv_reqid IV_LINE = lv_line ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'CITY1' IV_VALUE = CONV string( <gen>-city1 )             IV_REQID = lv_reqid IV_LINE = lv_line ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'CITY2' IV_VALUE = CONV string( <gen>-city2 ) IV_MAXLEN = 40 IV_REQID = lv_reqid IV_LINE = lv_line ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'CITY2' IV_VALUE = CONV string( <gen>-city2 )             IV_REQID = lv_reqid IV_LINE = lv_line ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'TIME_ZONE' IV_VALUE = CONV string( <gen>-time_zone ) IV_MAXLEN = 6 IV_REQID = lv_reqid IV_LINE = lv_line ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'TAXJURCODE' IV_VALUE = CONV string( <gen>-taxjurcode ) IV_MAXLEN = 15 IV_REQID = lv_reqid IV_LINE = lv_line ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'TAXJURCODE' IV_VALUE = CONV string( <gen>-taxjurcode )           IV_REQID = lv_reqid IV_LINE = lv_line ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'MOB_NUMBER' IV_VALUE = CONV string( <gen>-mob_number ) IV_MAXLEN = 30 IV_REQID = lv_reqid IV_LINE = lv_line ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'MOB_NUMBER' IV_VALUE = CONV string( <gen>-mob_number )           IV_REQID = lv_reqid IV_LINE = lv_line ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'FAX_NUMBER' IV_VALUE = CONV string( <gen>-fax_number ) IV_MAXLEN = 30 IV_REQID = lv_reqid IV_LINE = lv_line ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'FAX_NUMBER' IV_VALUE = CONV string( <gen>-fax_number )           IV_REQID = lv_reqid IV_LINE = lv_line ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'EMAIL' IV_VALUE = CONV string( <gen>-email )           IV_REQID = lv_reqid IV_LINE = lv_line ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'ADDR_VALID_FROM' IV_VALUE = CONV string( <gen>-addr_valid_from ) IV_MAXLEN = 10 IV_REQID = lv_reqid IV_LINE = lv_line ).
+        "=== Forbidden-field check GEN (NEW + RESUBMIT) ===
+        DATA(ls_gen_base) = VALUE zcust_bp_stg_gen( ).
 
-      PERFORM LOG_VALIDATION_ERRORS USING 'GEN'.
+        "Load base
+        SELECT SINGLE *
+          FROM zcust_bp_stg_gen
+          INTO @ls_gen_base
+          WHERE req_id = @<gen>-req_id.
 
-    WHEN 'FI'.
-      CLEAR ZCL_FA25SAP07_VALIDATOR=>GT_ERROR.
-      CLEAR GT_FI.
-      LOOP AT GT_FI_ALV ASSIGNING FIELD-SYMBOL(<ALV_FI>).
-        APPEND INITIAL LINE TO GT_FI ASSIGNING FIELD-SYMBOL(<STG_FI>).
-        MOVE-CORRESPONDING <ALV_FI> TO <STG_FI>.
-      ENDLOOP.
-      "------------------------------------------------------------
-      " Validate FI DATA
-      "------------------------------------------------------------
-      LOOP AT GT_FI ASSIGNING FIELD-SYMBOL(<FI>).
-        LV_CHECKED += 1. LV_LINE = SY-TABIX. LV_REQID = <FI>-REQ_ID.
-
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'BUKRS' IV_VALUE = CONV STRING( <FI>-BUKRS ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'AKONT' IV_VALUE = CONV STRING( <FI>-AKONT ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_FI' IV_FIELD = 'BUKRS' IV_VALUE = CONV STRING( <FI>-BUKRS ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_FI' IV_FIELD = 'AKONT' IV_VALUE = CONV STRING( <FI>-AKONT ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'KUNNR' IV_VALUE = CONV STRING( <FI>-KUNNR ) IV_MAXLEN = 10 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'KUNNR' IV_VALUE = CONV STRING( <FI>-KUNNR ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-      ENDLOOP.
-
-      PERFORM LOG_VALIDATION_ERRORS USING 'FI'.
-
-    WHEN 'SA'.
-      CLEAR ZCL_FA25SAP07_VALIDATOR=>GT_ERROR.
-      CLEAR GT_SA.
-      LOOP AT GT_SA_ALV ASSIGNING FIELD-SYMBOL(<ALV_SA>).
-        APPEND INITIAL LINE TO GT_SA ASSIGNING FIELD-SYMBOL(<STG_SA>).
-        MOVE-CORRESPONDING <ALV_SA> TO <STG_SA>.
-      ENDLOOP.
-      "------------------------------------------------------------
-      " Validate SALES AREA DATA
-      "------------------------------------------------------------
-      LOOP AT GT_SA ASSIGNING FIELD-SYMBOL(<SA>).
-        LV_CHECKED += 1. LV_LINE = SY-TABIX. LV_REQID = <SA>-REQ_ID.
-
-        "--- Required fields ---
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'VKORG' IV_VALUE = CONV STRING( <SA>-VKORG ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'VTWEG' IV_VALUE = CONV STRING( <SA>-VTWEG ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'SPART' IV_VALUE = CONV STRING( <SA>-SPART ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'VKBUR' IV_VALUE = CONV STRING( <SA>-VKBUR ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'WAERS' IV_VALUE = CONV STRING( <SA>-WAERS ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'KALKS' IV_VALUE = CONV STRING( <SA>-KALKS ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'LPRIO' IV_VALUE = CONV STRING( <SA>-LPRIO ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'VWERK' IV_VALUE = CONV STRING( <SA>-VWERK ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'VSBED' IV_VALUE = CONV STRING( <SA>-VSBED ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'INCO1' IV_VALUE = CONV STRING( <SA>-INCO1 ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'INCO2_L' IV_VALUE = CONV STRING( <SA>-INCO2_L ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-
-        "--- Domain + relationship ---
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_SA' IV_FIELD = 'VKORG' IV_VALUE = CONV STRING( <SA>-VKORG ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_SA' IV_FIELD = 'VTWEG' IV_VALUE = CONV STRING( <SA>-VTWEG ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_SA' IV_FIELD = 'SPART' IV_VALUE = CONV STRING( <SA>-SPART ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_SA' IV_FIELD = 'VWERK' IV_VALUE = CONV STRING( <SA>-VWERK ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-
-        SELECT SINGLE VKORG FROM TVTA
-          WHERE VKORG = @<SA>-VKORG AND VTWEG = @<SA>-VTWEG AND SPART = @<SA>-SPART
-          INTO @DATA(LV_TVTA).
-        IF SY-SUBRC <> 0.
-          ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR_MULTI(
-            IV_REQID = LV_REQID
-            IT_FIELDS = VALUE #( ( 'VKORG' ) ( 'VTWEG' ) ( 'SPART' ) )
-            IV_MSG = |Invalid Sales Area combination ({ <SA>-VKORG }, { <SA>-VTWEG }, { <SA>-SPART }) not found in TVTA.| ).
+        IF sy-subrc <> 0.
+          READ TABLE gt_gen WITH KEY req_id = <gen>-req_id INTO ls_gen_base.
         ENDIF.
 
-        "--- Length + special checks ---
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'BZIRK' IV_VALUE = CONV STRING( <SA>-BZIRK ) IV_MAXLEN = 6 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'BZIRK' IV_VALUE = CONV STRING( <SA>-BZIRK ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        DATA lt_forbid_gen TYPE zcl_fa25sap07_validator=>ty_field.
+        lt_forbid_gen = VALUE #(
+          ( 'REQ_ID' )
+          ( 'CREATED_BY' )
+          ( 'CREATED_AT' )
+          ( 'CHANGED_BY' )
+          ( 'CHANGED_AT' )
+        ).
 
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'KDGRP' IV_VALUE = CONV STRING( <SA>-KDGRP ) IV_MAXLEN = 2 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'KDGRP' IV_VALUE = CONV STRING( <SA>-KDGRP ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        LOOP AT lt_forbid_gen INTO data(lv_field).
 
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'AWAHR' IV_VALUE = CONV STRING( <SA>-AWAHR ) IV_MAXLEN = 3 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'AWAHR' IV_VALUE = CONV STRING( <SA>-AWAHR ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-      ENDLOOP.
+          ASSIGN COMPONENT lv_field OF STRUCTURE <gen>       TO FIELD-SYMBOL(<new>).
+          ASSIGN COMPONENT lv_field OF STRUCTURE ls_gen_base TO FIELD-SYMBOL(<old>).
 
-      PERFORM LOG_VALIDATION_ERRORS USING 'SA'.
-
-*    --------------------------------------------------------------------*
-*     Validate Credit (CR) Section
-*    --------------------------------------------------------------------*
-    WHEN 'CR'.
-      CLEAR ZCL_FA25SAP07_VALIDATOR=>GT_ERROR.
-      CLEAR GT_CR.
-
-      "Đưa dữ liệu ALV về staging format
-      LOOP AT GT_CR_ALV ASSIGNING FIELD-SYMBOL(<ALV_CR>).
-        APPEND INITIAL LINE TO GT_CR ASSIGNING FIELD-SYMBOL(<STG_CR>).
-        MOVE-CORRESPONDING <ALV_CR> TO <STG_CR>.
-      ENDLOOP.
-
-      LOOP AT GT_CR ASSIGNING FIELD-SYMBOL(<CR>).
-        LV_CHECKED += 1.
-        LV_LINE = SY-TABIX.
-        LV_REQID = <CR>-REQ_ID.
-
-*    --------------------------------------------------------------------*
-*     1️⃣ Check Required Fields (các field bắt buộc)
-*    --------------------------------------------------------------------*
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'SEGMENT'
-                                                 IV_VALUE = CONV STRING( <CR>-SEGMENT )
-                                                 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'LIMIT_RULE'
-                                                 IV_VALUE = CONV STRING( <CR>-LIMIT_RULE )
-                                                 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'CHECK_RULE'
-                                                 IV_VALUE = CONV STRING( <CR>-CHECK_RULE )
-                                                 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED( IV_FIELD = 'CREDIT_GROUP'
-                                                 IV_VALUE = CONV STRING( <CR>-CREDIT_GROUP )
-                                                 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
-
-*    --------------------------------------------------------------------*
-*     2️⃣ Check forbidden / system fields (user không được nhập)
-*    --------------------------------------------------------------------*
-        DATA: LT_FORBIDDEN TYPE ZCL_FA25SAP07_VALIDATOR=>TY_FIELD.
-
-*        APPEND 'REQ_ID'          TO LT_FORBIDDEN.
-        APPEND 'PARTNER'         TO LT_FORBIDDEN.
-        APPEND 'CREATED_BY'      TO LT_FORBIDDEN.
-        APPEND 'CREATED_AT'      TO LT_FORBIDDEN.
-        APPEND 'CHANGED_BY'      TO LT_FORBIDDEN.
-        APPEND 'CHANGED_AT'      TO LT_FORBIDDEN.
-        APPEND 'RATING_CHG_DATE' TO LT_FORBIDDEN.
-*        APPEND 'LIM_VAL_DATE_REQ'  TO LT_FORBIDDEN.
-
-        LOOP AT LT_FORBIDDEN INTO DATA(LV_FIELD).
-          ASSIGN COMPONENT LV_FIELD OF STRUCTURE <CR> TO FIELD-SYMBOL(<FVAL>).
-          IF SY-SUBRC = 0 AND <FVAL> IS NOT INITIAL.
-            ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
-              IV_REQID = LV_REQID IV_FIELD = LV_FIELD
-              IV_MSG   = |Field { LV_FIELD } is system-controlled. Do not fill.| ).
+          IF <new> IS NOT ASSIGNED OR <old> IS NOT ASSIGNED.
+            CONTINUE.
           ENDIF.
+
+          IF gv_upload_mode = '1' OR gv_upload_mode = '3'.
+
+            "Level-2: allow auto-fill only when old is initial
+            IF ( lv_field = 'CHANGED_BY' OR lv_field = 'CHANGED_AT' )
+               AND <old> IS INITIAL.
+              CONTINUE.
+            ENDIF.
+
+            IF <new> <> <old>.
+              zcl_fa25sap07_validator=>add_error(
+                 iv_reqid = lv_reqid
+                 iv_field = lv_field
+                 iv_msg   = |Field { lv_field } is system-controlled. Do not modify.|
+              ).
+            ENDIF.
+          ENDIF.
+
         ENDLOOP.
 
-*    --------------------------------------------------------------------*
-*     3️⃣ Domain / existence validation
-*    --------------------------------------------------------------------*
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN(
-           IV_TABNAME = 'ZCUST_BP_STG_CR' IV_FIELD = 'CREDIT_GROUP'
-           IV_VALUE   = CONV STRING( <CR>-CREDIT_GROUP )
-           IV_REQID   = LV_REQID IV_LINE = LV_LINE ).
+        "Logic time zone
+        IF <gen>-time_zone is NOT INITIAL.
 
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN(
-           IV_TABNAME = 'ZCUST_BP_STG_CR' IV_FIELD = 'CHECK_RULE'
-           IV_VALUE   = CONV STRING( <CR>-CHECK_RULE )
-           IV_REQID   = LV_REQID IV_LINE = LV_LINE ).
+        SELECT SINGLE time_zone
+          FROM adrc
+          WHERE country = @<gen>-country
+            AND region  = @<gen>-region
+            AND time_zone = @<gen>-time_zone
+          INTO @DATA(lv_tzone).
 
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN(
-           IV_TABNAME = 'ZCUST_BP_STG_CR' IV_FIELD = 'LIMIT_RULE'
-           IV_VALUE   = CONV STRING( <CR>-LIMIT_RULE )
-           IV_REQID   = LV_REQID IV_LINE = LV_LINE ).
+          IF sy-subrc <> 0.
+            SELECT SINGLE time_zone
+              FROM adrc
+              WHERE country = @<gen>-country
+                AND time_zone = @<gen>-time_zone
+              INTO @lv_tzone.
+            IF sy-subrc <> 0.
+              zcl_fa25sap07_validator=>add_error(
+                 iv_reqid = lv_reqid
+                 iv_field = 'TIME_ZONE'
+                 iv_msg   = |Time Zone "{ <gen>-time_zone }" is not valid for Country "{ <gen>-country }" and Region "{ <gen>-region }".| ).
+            ENDIF.
+          ENDIF.
+        ENDIF.
+      ENDLOOP.
+      PERFORM LOG_VALIDATION_ERRORS USING 'GEN'.
+      "==================================================================
+      " FI
+      "==================================================================
+    WHEN 'FI'.
 
-*    --------------------------------------------------------------------*
-*     4️⃣ Text field format check
-*    --------------------------------------------------------------------*
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'BLOCK_REASON'
-                                               IV_VALUE = CONV STRING( <CR>-BLOCK_REASON )
-                                               IV_MAXLEN = 2
-                                               IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+      CLEAR ZCL_FA25SAP07_VALIDATOR=>GT_ERROR.
+*      CLEAR gt_fi.
+*
+*      LOOP AT gt_fi_alv ASSIGNING FIELD-SYMBOL(<alv_fi>).
+*        APPEND INITIAL LINE TO gt_fi ASSIGNING FIELD-SYMBOL(<fi>).
+*        MOVE-CORRESPONDING <alv_fi> TO <fi>.
+*      ENDLOOP.
 
-        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'BLOCK_REASON'
-                                                IV_VALUE = CONV STRING( <CR>-BLOCK_REASON )
-                                                IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+      LOOP AT GT_FI_ALV ASSIGNING FIELD-SYMBOL(<FI>).
+        LV_CHECKED += 1.
+        LV_LINE  = SY-TABIX.
+        LV_REQID = <FI>-REQ_ID.
 
-*    --------------------------------------------------------------------*
-*     5️⃣ Logic cho Scoring & Risk Class
-*    --------------------------------------------------------------------*
+       IF gv_upload_mode = '2'.
+          <fi>-changed_by = sy-uname.
+          <fi>-changed_at = sy-datum.
+
+          DATA(ls_db_fi) = VALUE zcust_bp_stg_fi( ).
+
+            SELECT SINGLE *
+              FROM zcust_bp_stg_fi
+              INTO @ls_db_fi
+              WHERE req_id = @<fi>-req_id.
+
+            IF sy-subrc = 0.
+
+              IF ls_db_fi-created_by IS NOT INITIAL.
+                <fi>-created_by = ls_db_fi-created_by.
+              ENDIF.
+
+              IF ls_db_fi-created_at IS NOT INITIAL.
+                <fi>-created_at = ls_db_fi-created_at.
+              ENDIF.
+
+          IF <fi>-created_by IS NOT INITIAL
+             AND <fi>-created_by <> <fi>-changed_by.
+
+            zcl_fa25sap07_validator=>add_error(
+              iv_reqid = lv_reqid
+              iv_field = 'CHANGED_BY'
+              iv_msg   = |Only owner { <fi>-created_by } can resubmit this request.|
+            ).
+
+          ENDIF.
+             ENDIF.
+        ENDIF.
+
+        IF <FI>-BUKRS IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'BUKRS'
+            iv_value = CONV string( <FI>-BUKRS )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ELSE.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_FI' IV_FIELD = 'BUKRS' IV_VALUE = CONV STRING( <FI>-BUKRS ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ENDIF.
+
+        IF <FI>-AKONT IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'AKONT'
+            iv_value = CONV string( <FI>-AKONT )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ELSE.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_FI' IV_FIELD = 'AKONT' IV_VALUE = CONV STRING( <FI>-AKONT ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ENDIF.
+
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'KUNNR' IV_VALUE = CONV STRING( <FI>-KUNNR ) IV_MAXLEN = 10 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'KUNNR' IV_VALUE = CONV STRING( <FI>-KUNNR )             IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+
+        "=== Forbidden-field check FI (NEW + RESUBMIT) ===
+        DATA(ls_fi_base) = VALUE zcust_bp_stg_fi( ).
+
+        SELECT SINGLE *
+          FROM zcust_bp_stg_fi
+          INTO @ls_fi_base
+          WHERE req_id = @<fi>-req_id.
+
+        IF sy-subrc <> 0.
+          READ TABLE gt_fi WITH KEY req_id = <fi>-req_id INTO ls_fi_base.
+        ENDIF.
+
+        DATA lt_forbid_fi TYPE zcl_fa25sap07_validator=>ty_field.
+        lt_forbid_fi = VALUE #(
+          ( 'REQ_ID' )
+          ( 'CREATED_BY' )
+          ( 'CREATED_AT' )
+          ( 'CHANGED_BY' )
+          ( 'CHANGED_AT' )
+        ).
+
+        LOOP AT lt_forbid_fi INTO lv_field.
+
+          ASSIGN COMPONENT lv_field OF STRUCTURE <fi>       TO <new>.
+          ASSIGN COMPONENT lv_field OF STRUCTURE ls_fi_base TO <old>.
+
+          IF <new> IS NOT ASSIGNED OR <old> IS NOT ASSIGNED.
+            CONTINUE.
+          ENDIF.
+
+          IF gv_upload_mode = '1' OR gv_upload_mode = '3'.
+
+            IF ( lv_field = 'CHANGED_BY' OR lv_field = 'CHANGED_AT' )
+               AND <old> IS INITIAL.
+              CONTINUE.
+            ENDIF.
+
+            IF <new> <> <old>.
+              zcl_fa25sap07_validator=>add_error(
+                iv_reqid = lv_reqid
+                iv_field = lv_field
+                iv_msg   = |Field { lv_field } is system-controlled. Do not modify.|
+              ).
+            ENDIF.
+          ENDIF.
+
+        ENDLOOP.
+      ENDLOOP.
+      PERFORM LOG_VALIDATION_ERRORS USING 'FI'.
+
+      "==================================================================
+      " SA
+      "==================================================================
+    WHEN 'SA'.
+
+      CLEAR ZCL_FA25SAP07_VALIDATOR=>GT_ERROR.
+*      CLEAR gt_sa.
+*
+*      LOOP AT gt_sa_alv ASSIGNING FIELD-SYMBOL(<alv_sa>).
+*        APPEND INITIAL LINE TO gt_sa ASSIGNING FIELD-SYMBOL(<sa>).
+*        MOVE-CORRESPONDING <alv_sa> TO <sa>.
+*      ENDLOOP.
+
+      LOOP AT GT_SA_ALV ASSIGNING FIELD-SYMBOL(<SA>).
+        LV_CHECKED += 1.
+        LV_LINE  = SY-TABIX.
+        LV_REQID = <SA>-REQ_ID.
+
+        IF gv_upload_mode = '2'.
+          <sa>-changed_by = sy-uname.
+          <sa>-changed_at = sy-datum.
+
+          DATA(ls_db_sa) = VALUE zcust_bp_stg_sa( ).
+
+            SELECT SINGLE *
+              FROM zcust_bp_stg_sa
+              INTO @ls_db_sa
+              WHERE req_id = @<sa>-req_id.
+
+            IF sy-subrc = 0.
+
+              IF ls_db_sa-created_by IS NOT INITIAL.
+                <sa>-created_by = ls_db_sa-created_by.
+              ENDIF.
+
+              IF ls_db_sa-created_at IS NOT INITIAL.
+                <sa>-created_at = ls_db_sa-created_at.
+              ENDIF.
+
+          IF <sa>-created_by IS NOT INITIAL
+             AND <sa>-created_by <> <sa>-changed_by.
+
+            zcl_fa25sap07_validator=>add_error(
+              iv_reqid = lv_reqid
+              iv_field = 'CHANGED_BY'
+              iv_msg   = |Only owner { <sa>-created_by } can resubmit this request.|
+            ).
+
+          ENDIF.
+            ENDIF.
+        ENDIF.
+
+        "--- Required ---
+        IF <SA>-VKORG IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'VKORG'
+            iv_value = CONV string( <SA>-VKORG )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ELSE.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_SA' IV_FIELD = 'VKORG' IV_VALUE = CONV STRING( <SA>-VKORG ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ENDIF.
+
+        IF <SA>-VTWEG IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'VTWEG'
+            iv_value = CONV string( <SA>-VTWEG )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ELSE.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_SA' IV_FIELD = 'VTWEG' IV_VALUE = CONV STRING( <SA>-VTWEG ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ENDIF.
+
+        IF <SA>-SPART IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'SPART'
+            iv_value = CONV string( <SA>-SPART )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ELSE.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_SA' IV_FIELD = 'SPART' IV_VALUE = CONV STRING( <SA>-SPART ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ENDIF.
+
+        IF <SA>-VKBUR IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'VKBUR'
+            iv_value = CONV string( <SA>-VKBUR )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ENDIF.
+
+        IF <SA>-WAERS IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'WAERS'
+            iv_value = CONV string( <SA>-WAERS )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ENDIF.
+
+        IF <SA>-KALKS IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'KALKS'
+            iv_value = CONV string( <SA>-KALKS )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ENDIF.
+
+        IF <SA>-LPRIO IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'LPRIO'
+            iv_value = CONV string( <SA>-LPRIO )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ELSE.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_SA' IV_FIELD = 'LPRIO' IV_VALUE = CONV STRING( <SA>-LPRIO ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ENDIF.
+
+        IF <SA>-VWERK IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'VWERK'
+            iv_value = CONV string( <SA>-VWERK )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ELSE.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_SA' IV_FIELD = 'VWERK' IV_VALUE = CONV STRING( <SA>-VWERK ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ENDIF.
+
+        IF <SA>-VSBED IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'VSBED'
+            iv_value = CONV string( <SA>-VSBED )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ENDIF.
+
+        IF <SA>-INCO1 IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'INCO1'
+            iv_value = CONV string( <SA>-INCO1 )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ENDIF.
+
+        IF <SA>-INCO2_L IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'INCO2_L'
+            iv_value = CONV string( <SA>-INCO2_L )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ENDIF.
+
+        IF <SA>-ZTERM IS NOT INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_SA' IV_FIELD = 'ZTERM' IV_VALUE = CONV STRING( <SA>-ZTERM ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ENDIF.
+
+        IF <SA>-KZTLF IS NOT INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_SA' IV_FIELD = 'KZTLF' IV_VALUE = CONV STRING( <SA>-KZTLF ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ENDIF.
+
+        IF <SA>-VKORG IS NOT INITIAL AND <SA>-VTWEG IS NOT INITIAL AND <SA>-SPART IS NOT INITIAL.
+          SELECT SINGLE VKORG FROM ZCRP_WF_APPR
+            WHERE VKORG = @<SA>-VKORG AND VTWEG = @<SA>-VTWEG AND SPART = @<SA>-SPART
+            INTO @DATA(LV_TVTA).
+          IF SY-SUBRC <> 0.
+            ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR_MULTI(
+              IV_REQID  = LV_REQID
+              IT_FIELDS = VALUE #( ( 'VKORG' ) ( 'VTWEG' ) ( 'SPART' ) )
+              IV_MSG    = |Invalid Sales Area combination ({ <SA>-VKORG }, { <SA>-VTWEG }, { <SA>-SPART }) not found in our areas.| ).
+          ENDIF.
+        ENDIF.
+
+        "--- Length + special ---
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'BZIRK' IV_VALUE = CONV STRING( <SA>-BZIRK ) IV_MAXLEN = 6 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'BZIRK' IV_VALUE = CONV STRING( <SA>-BZIRK )             IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'KDGRP' IV_VALUE = CONV STRING( <SA>-KDGRP ) IV_MAXLEN = 2 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'KDGRP' IV_VALUE = CONV STRING( <SA>-KDGRP )             IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'AWAHR' IV_VALUE = CONV STRING( <SA>-AWAHR ) IV_MAXLEN = 3 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'AWAHR' IV_VALUE = CONV STRING( <SA>-AWAHR )             IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+
+        "=== Forbidden-field check SA (NEW + RESUBMIT) ===
+        DATA(ls_sa_base) = VALUE zcust_bp_stg_sa( ).
+
+        SELECT SINGLE *
+          FROM zcust_bp_stg_sa
+          INTO @ls_sa_base
+          WHERE req_id = @<sa>-req_id.
+
+        IF sy-subrc <> 0.
+          READ TABLE gt_sa WITH KEY req_id = <sa>-req_id INTO ls_sa_base.
+        ENDIF.
+
+        DATA lt_forbid_sa TYPE zcl_fa25sap07_validator=>ty_field.
+        lt_forbid_sa = VALUE #(
+          ( 'REQ_ID' )
+          ( 'CREATED_BY' )
+          ( 'CREATED_AT' )
+          ( 'CHANGED_BY' )
+          ( 'CHANGED_AT' )
+        ).
+
+        LOOP AT lt_forbid_sa INTO lv_field.
+
+          ASSIGN COMPONENT lv_field OF STRUCTURE <sa>       TO <new>.
+          ASSIGN COMPONENT lv_field OF STRUCTURE ls_sa_base TO <old>.
+
+          IF <new> IS NOT ASSIGNED OR <old> IS NOT ASSIGNED.
+            CONTINUE.
+          ENDIF.
+
+          "NEW/CORRECT
+          IF gv_upload_mode = '1' OR gv_upload_mode = '3'.
+
+            IF ( lv_field = 'CHANGED_BY' OR lv_field = 'CHANGED_AT' )
+               AND <old> IS INITIAL.
+              CONTINUE.
+            ENDIF.
+
+            IF <new> <> <old>.
+              zcl_fa25sap07_validator=>add_error(
+                iv_reqid = lv_reqid
+                iv_field = lv_field
+                iv_msg   = |Field { lv_field } is system-controlled. Do not modify.|
+              ).
+            ENDIF.
+          ENDIF.
+
+        ENDLOOP.
+      ENDLOOP.
+      PERFORM LOG_VALIDATION_ERRORS USING 'SA'.
+
+      "==================================================================
+      " CR
+      "==================================================================
+    WHEN 'CR'.
+
+      CLEAR ZCL_FA25SAP07_VALIDATOR=>GT_ERROR.
+
+      LOOP AT GT_CR_ALV ASSIGNING FIELD-SYMBOL(<CR>).
+
+        LV_CHECKED += 1.
+        LV_LINE  = SY-TABIX.
+        LV_REQID = <CR>-REQ_ID.
+
+        IF gv_upload_mode = '2'.
+          <cr>-changed_by = sy-uname.
+          <cr>-changed_at = sy-datum.
+
+          DATA(ls_db_cr) = VALUE zcust_bp_stg_cr( ).
+
+            SELECT SINGLE *
+              FROM zcust_bp_stg_cr
+              INTO @ls_db_cr
+              WHERE req_id = @<cr>-req_id.
+
+            IF sy-subrc = 0.
+
+              IF ls_db_cr-created_by IS NOT INITIAL.
+                <cr>-created_by = ls_db_cr-created_by.
+              ENDIF.
+
+              IF ls_db_cr-created_at IS NOT INITIAL.
+                <cr>-created_at = ls_db_cr-created_at.
+              ENDIF.
+
+          IF <cr>-created_by IS NOT INITIAL
+             AND <cr>-created_by <> <cr>-changed_by.
+
+            zcl_fa25sap07_validator=>add_error(
+              iv_reqid = lv_reqid
+              iv_field = 'CHANGED_BY'
+              iv_msg   = |Only owner { <cr>-created_by } can resubmit this request.|
+            ).
+
+          ENDIF.
+             ENDIF.
+        ENDIF.
+
+        "--------------------------------------------------------------
+        " 1) Required fields
+        "--------------------------------------------------------------
+        IF <CR>-SEGMENT IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'SEGMENT'
+            iv_value = CONV string( <CR>-SEGMENT )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ELSE.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_CR' IV_FIELD = 'SEGMENT' IV_VALUE   = CONV STRING( <CR>-SEGMENT ) IV_REQID   = LV_REQID IV_LINE = LV_LINE ).
+        ENDIF.
+
+        IF <CR>-LIMIT_RULE IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'LIMIT_RULE'
+            iv_value = CONV string( <CR>-LIMIT_RULE )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ELSE.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_CR' IV_FIELD = 'LIMIT_RULE' IV_VALUE   = CONV STRING( <CR>-LIMIT_RULE ) IV_REQID   = LV_REQID IV_LINE = LV_LINE ).
+        ENDIF.
+
+        IF <CR>-CHECK_RULE IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'CHECK_RULE'
+            iv_value = CONV string( <CR>-CHECK_RULE )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ELSE.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_CR' IV_FIELD = 'CHECK_RULE' IV_VALUE   = CONV STRING( <CR>-CHECK_RULE ) IV_REQID   = LV_REQID IV_LINE = LV_LINE ).
+        ENDIF.
+
+        IF <CR>-CREDIT_GROUP IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_REQUIRED(
+            iv_field = 'CREDIT_GROUP'
+            iv_value = CONV string( <CR>-CREDIT_GROUP )
+            iv_reqid = lv_reqid
+            iv_line  = lv_line ).
+        ELSE.
+          ZCL_FA25SAP07_VALIDATOR=>CHECK_DOMAIN( IV_TABNAME = 'ZCUST_BP_STG_CR' IV_FIELD = 'CREDIT_GROUP' IV_VALUE   = CONV STRING( <CR>-CREDIT_GROUP ) IV_REQID   = LV_REQID IV_LINE = LV_LINE ).
+        ENDIF.
+
+        "=== Forbidden-field check CR (NEW + RESUBMIT) ===
+        DATA(ls_cr_base) = VALUE zcust_bp_stg_cr( ).
+
+        SELECT SINGLE *
+          FROM zcust_bp_stg_cr
+          INTO @ls_cr_base
+          WHERE req_id = @<cr>-req_id.
+
+        IF sy-subrc <> 0.
+          READ TABLE gt_cr WITH KEY req_id = <cr>-req_id INTO ls_cr_base.
+        ENDIF.
+
+        DATA lt_forbid_cr TYPE zcl_fa25sap07_validator=>ty_field.
+        lt_forbid_cr = VALUE #(
+          ( 'REQ_ID' )
+          ( 'PARTNER' )
+          ( 'SCORING_RULE' )
+          ( 'X_LIMIT_ZERO' )
+          ( 'CREATED_BY' )
+          ( 'CREATED_AT' )
+          ( 'CHANGED_BY' )
+          ( 'CHANGED_AT' )
+          ( 'RATING_CHG_DATE' )
+        ).
+
+        LOOP AT lt_forbid_cr INTO lv_field.
+
+          ASSIGN COMPONENT lv_field OF STRUCTURE <cr>       TO <new>.
+          ASSIGN COMPONENT lv_field OF STRUCTURE ls_cr_base TO <old>.
+
+          IF <new> IS NOT ASSIGNED OR <old> IS NOT ASSIGNED.
+            CONTINUE.
+          ENDIF.
+
+          "NEW/CORRECT
+          IF gv_upload_mode = '1' OR gv_upload_mode = '3'.
+
+            IF ( lv_field = 'CHANGED_BY' OR lv_field = 'CHANGED_AT' OR lv_field = 'RATING_CHG_DATE' )
+               AND <old> IS INITIAL.
+              CONTINUE.
+            ENDIF.
+
+            IF <new> <> <old>.
+              zcl_fa25sap07_validator=>add_error(
+                iv_reqid = lv_reqid
+                iv_field = lv_field
+                iv_msg   = |Field { lv_field } is system-controlled. Do not modify.|
+              ).
+            ENDIF.
+          ENDIF.
+
+        ENDLOOP.
+        "--------------------------------------------------------------
+        " 4) Text / format
+        "--------------------------------------------------------------
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD  = 'BLOCK_REASON' IV_VALUE  = CONV STRING( <CR>-BLOCK_REASON ) IV_MAXLEN = 2 IV_REQID  = LV_REQID IV_LINE = LV_LINE ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'BLOCK_REASON' IV_VALUE = CONV STRING( <CR>-BLOCK_REASON ) IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+
+        "--------------------------------------------------------------
+        " 5) Scoring & Risk Class logic & Formula
+        "--------------------------------------------------------------
         IF <CR>-LIMIT_RULE IS NOT INITIAL.
 
           IF <CR>-LIMIT_RULE = 'STANDARD'.
-            "Cho phép nhập tay, nhưng nếu nhập Score mà thiếu Risk_Class -> auto-derive
-            IF <CR>-SCORE IS NOT INITIAL AND <CR>-RISK_CLASS IS INITIAL.
-              PERFORM EVALUATE_CREDIT_SCORE USING <CR>-REQ_ID
-                                                  <CR>-SEGMENT
-                                                  <CR>-LIMIT_RULE
-                                                  <CR>-CHECK_RULE
-                                                  <CR>-CREDIT_GROUP
-                                            CHANGING <CR>-SCORE
-                                                     <CR>-RISK_CLASS
-                                                     <CR>-VALID_TO.
+
+            IF <CR>-SCORE IS NOT INITIAL
+               AND <CR>-RISK_CLASS IS INITIAL.
+
+              PERFORM EVALUATE_CREDIT_SCORE USING
+                         <CR>-REQ_ID
+                         <CR>-SEGMENT
+                         <CR>-LIMIT_RULE
+                         <CR>-CHECK_RULE
+                         <CR>-CREDIT_GROUP
+                     CHANGING
+                         <CR>-SCORE
+                         <CR>-RISK_CLASS
+                         <CR>-VALID_TO.
             ENDIF.
 
-          ELSE.
-            "Non-standard: không được nhập tay score/risk
+          ELSE. " Non-STANDARD
+
             IF <CR>-SCORE IS NOT INITIAL OR <CR>-RISK_CLASS IS NOT INITIAL.
               ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
                  IV_REQID = LV_REQID IV_FIELD = 'SCORE'
                  IV_MSG   = 'For non-STANDARD rules, Score and Risk Class must be system-calculated.' ).
             ENDIF.
 
-            "Tự evaluate bằng class
             IF <CR>-CREDIT_GROUP IS NOT INITIAL AND
                <CR>-CHECK_RULE   IS NOT INITIAL AND
                <CR>-SEGMENT      IS NOT INITIAL.
-              PERFORM EVALUATE_CREDIT_SCORE USING <CR>-REQ_ID
-                                                  <CR>-SEGMENT
-                                                  <CR>-LIMIT_RULE
-                                                  <CR>-CHECK_RULE
-                                                  <CR>-CREDIT_GROUP
-                                            CHANGING <CR>-SCORE
-                                                     <CR>-RISK_CLASS
-                                                     <CR>-VALID_TO.
+
+              PERFORM EVALUATE_CREDIT_SCORE USING
+                         <CR>-REQ_ID
+                         <CR>-SEGMENT
+                         <CR>-LIMIT_RULE
+                         <CR>-CHECK_RULE
+                         <CR>-CREDIT_GROUP
+                     CHANGING
+                         <CR>-SCORE
+                         <CR>-RISK_CLASS
+                         <CR>-VALID_TO.
             ENDIF.
           ENDIF.
         ENDIF.
 
-*    --------------------------------------------------------------------*
-*     6️⃣ Validate cờ hạn mức (LIMIT_DEFINED / LIMIT_NOT_DEFINED)
-*    --------------------------------------------------------------------*
+        DATA: LV_FORM TYPE UKM_CRLT_RULE-CRLT_RULE.
+
+        SELECT SINGLE CRLT_RULE
+          INTO @LV_FORM
+          FROM UKM_CRLT_RULE
+          WHERE LIMIT_RULE = @<CR>-LIMIT_RULE
+            AND CREDIT_SGMNT = @<CR>-SEGMENT.
+
+        IF SY-SUBRC = 0.
+          <CR>-SCORING_RULE = LV_FORM.
+        ELSE.
+          <CR>-SCORING_RULE = ''.
+        ENDIF.
+
+        "--------------------------------------------------------------
+        " 6) Limit flags consistency
+        "--------------------------------------------------------------
+        IF <CR>-LIMIT_DEFINED IS INITIAL AND <CR>-LIMIT_NOT_DEFINED IS INITIAL.
+          ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
+            IV_REQID = LV_REQID IV_FIELD = 'LIMIT_DEFINED'
+            IV_MSG   = 'You need to input "X" at least one field.' ).
+        ENDIF.
+
         IF <CR>-LIMIT_DEFINED = 'X' AND <CR>-LIMIT_NOT_DEFINED = 'X'.
           ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
             IV_REQID = LV_REQID IV_FIELD = 'LIMIT_DEFINED'
@@ -1295,9 +2016,9 @@ FORM VALIDATE_FIELD USING IV_TYPE TYPE C.
 
         IF <CR>-LIMIT_DEFINED = 'X'.
           IF <CR>-LIMIT IS INITIAL.
-            <CR>-LIMIT = 0.  "auto-fill
+            <CR>-LIMIT = 0.
+            <CR>-X_LIMIT_ZERO = 'X'.
           ENDIF.
-
           IF <CR>-LIM_VAL_DATE_REQ IS INITIAL.
             <CR>-LIM_VAL_DATE_REQ = SY-DATUM + 365.
             ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
@@ -1306,9 +2027,9 @@ FORM VALIDATE_FIELD USING IV_TYPE TYPE C.
           ENDIF.
         ENDIF.
 
-*    --------------------------------------------------------------------*
-*     7️⃣ Validate Block Reason relationship
-*    --------------------------------------------------------------------*
+        "--------------------------------------------------------------
+        " 7) Block reason relationship
+        "--------------------------------------------------------------
         IF <CR>-XBLOCKED = 'X'.
           IF <CR>-BLOCK_REASON IS INITIAL.
             ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
@@ -1323,9 +2044,9 @@ FORM VALIDATE_FIELD USING IV_TYPE TYPE C.
           ENDIF.
         ENDIF.
 
-*    --------------------------------------------------------------------*
-*     8️⃣ Validate date / numeric consistency
-*    --------------------------------------------------------------------*
+        "--------------------------------------------------------------
+        " 8) Numeric / date consistency
+        "--------------------------------------------------------------
         IF <CR>-LIMIT < 0.
           ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
             IV_REQID = LV_REQID IV_FIELD = 'LIMIT'
@@ -1341,13 +2062,13 @@ FORM VALIDATE_FIELD USING IV_TYPE TYPE C.
         IF <CR>-RESUBMISSION_ON IS INITIAL.
           <CR>-RESUBMISSION_ON = SY-DATUM + 30.
         ENDIF.
-      ENDLOOP.
 
-*--------------------------------------------------------------------*
-* 🔟 Log result
-*--------------------------------------------------------------------*
+      ENDLOOP.  " gt_cr_alv
+
       PERFORM LOG_VALIDATION_ERRORS USING 'CR'.
+
   ENDCASE.
+
   "------------------------------------------------------------
   " Tổng hợp lỗi cho dataset đang validate
   "------------------------------------------------------------
@@ -1401,47 +2122,28 @@ FORM VALIDATE_FIELD USING IV_TYPE TYPE C.
   ENDCASE.
 
   "------------------------------------------------------------
-  " Nếu lỗi quá 100 dòng → bắt upload lại file
-  "------------------------------------------------------------
-  IF LV_ERRCNT >= 100.
-    DATA(lv_msg_over) =
-          |There are { lv_errcnt } errors detected.| &&
-          | The data does not meet the validation requirements.| &&
-          | ❗ Please correct them in the Excel file and upload again.|.
-
-    PERFORM POPUP_INFO USING 'Validation Failed' LV_MSG_OVER.
-
-    CASE IV_TYPE.
-      WHEN 'GEN'.
-        CLEAR GT_GEN.
-        IF GO_ALV_GEN IS BOUND. GO_ALV_GEN->REFRESH_TABLE_DISPLAY( ). ENDIF.
-      WHEN 'FI'.
-        CLEAR GT_FI.
-        IF GO_ALV_FI IS BOUND. GO_ALV_FI->REFRESH_TABLE_DISPLAY( ). ENDIF.
-      WHEN 'SA'.
-        CLEAR GT_SA.
-        IF GO_ALV_SA IS BOUND. GO_ALV_SA->REFRESH_TABLE_DISPLAY( ). ENDIF.
-      WHEN 'CR'.
-        CLEAR GT_CR.
-        IF GO_ALV_CR IS BOUND. GO_ALV_CR->REFRESH_TABLE_DISPLAY( ). ENDIF.
-    ENDCASE.
-
-    RETURN.
-  ENDIF.
-
-  "------------------------------------------------------------
   " Nếu số lỗi < 100: hiển thị highlight trên ALV
   "------------------------------------------------------------
-  IF LV_ERRCNT > 0.
-    DATA(lv_msg_warn) = |{ lv_errcnt } errors detected.| &&
-                        | Please check the rows highlighted in red in the ALV.|.
+  IF GV_ROW_MODE IS INITIAL.
+    IF LV_ERRCNT > 0 AND LV_ERRCNT < 100.
+      DATA(LV_MSG_WARN) = |{ LV_ERRCNT } errors detected. Please check the highlighted rows.|.
 
-    PERFORM POPUP_INFO USING 'Validation Warning' LV_MSG_WARN.
-    PERFORM HIGHLIGHT_CELLS USING LT_ERRS.
+      MESSAGE LV_MSG_WARN TYPE 'S' DISPLAY LIKE 'W'.
+      PERFORM HIGHLIGHT_CELLS USING LT_ERRS.
+    ELSEIF LV_ERRCNT >= 100.
+      DATA(LV_MSG_OVER) =
+      |There are { LV_ERRCNT } errors detected. Please export errors and resubmit file's errors|.
 
+      MESSAGE LV_MSG_OVER TYPE 'S' DISPLAY LIKE 'W'.
+      PERFORM HIGHLIGHT_CELLS USING LT_ERRS.
+    ELSE.
+      DATA(LV_MSG_OK) = |All { IV_TYPE } data is valid.|.
+
+      MESSAGE LV_MSG_OK TYPE 'S'.
+      PERFORM HIGHLIGHT_CELLS USING LT_ERRS.
+
+    ENDIF.
   ELSE.
-    DATA(lv_msg_ok)   = |All { iv_type } data is valid.|.
-    PERFORM POPUP_INFO USING 'Validation OK' LV_MSG_OK.
     PERFORM HIGHLIGHT_CELLS USING LT_ERRS.
   ENDIF.
 
@@ -1458,6 +2160,7 @@ FORM VALIDATE_FIELD USING IV_TYPE TYPE C.
   ENDCASE.
 
   PERFORM REFRESH_SUMMARY_HEADER.
+
 ENDFORM.
 *&---------------------------------------------------------------------*
 *& Form POST_READY_LINES
@@ -1486,8 +2189,12 @@ FORM POST_READY_LINES .
         LV_EXIST_CR TYPE ZEFA25_REQ_ID.
 
   IF GV_ACTIVE_SAVE IS INITIAL.
-    MESSAGE 'Please validate first before SUBMIT' TYPE 'I'.
+    MESSAGE S050(ZCRP_MSG) DISPLAY LIKE 'E'.
     RETURN.
+  ENDIF.
+
+  IF GV_UPLOAD_MODE = '2'.
+    PERFORM LOAD_RESUBMIT.
   ENDIF.
 
   "=============================================================
@@ -1758,114 +2465,107 @@ FORM POST_READY_LINES .
   "=============================================================
   " 5️⃣ Popup kết quả
   "=============================================================
-  IF lv_failed > 0.
-    lv_msg = |Successfully SUBMITTED { lv_count } REQ_ID, { lv_failed } failed.| .
-    PERFORM popup_info USING 'SUBMIT Partial Success' lv_msg.
+  IF LV_FAILED > 0.
+    LV_MSG = |Successfully SUBMITTED { LV_COUNT } REQ_ID, { LV_FAILED } failed.| .
+    PERFORM POPUP_INFO USING 'SUBMIT Partial Success' LV_MSG.
   ELSE.
-    DATA(lv_req_list) = ''.
-    LOOP AT lt_post_req INTO lv_reqid.
-      IF lv_req_list IS INITIAL.
-        lv_req_list = lv_reqid.
+    DATA(LV_REQ_LIST) = ''.
+    LOOP AT LT_POST_REQ INTO LV_REQID.
+      IF LV_REQ_LIST IS INITIAL.
+        LV_REQ_LIST = LV_REQID.
       ELSE.
-        lv_req_list = lv_req_list && ',' && lv_reqid.
+        LV_REQ_LIST = LV_REQ_LIST && ',' && LV_REQID.
       ENDIF.
     ENDLOOP.
 
-    lv_msg = |Posted { lv_count } REQ_ID: { lv_req_list }.|
+    LV_MSG = |Posted { LV_COUNT } REQ_ID: { LV_REQ_LIST }.|
            && |CR posted only for READY rows.|.
-    PERFORM popup_info USING 'Done' lv_msg.
+    PERFORM POPUP_INFO USING 'Done' LV_MSG.
   ENDIF.
 ENDFORM.
-*&---------------------------------------------------------------------*
-*& Form F4_SALES_ORG
-*&---------------------------------------------------------------------*
-*& text
-*&---------------------------------------------------------------------*
-*& -->  p1        text
-*& <--  p2        text
-*&---------------------------------------------------------------------*
-FORM F4_SALES_ORG .
-  DATA: LT_VKORG TYPE TABLE OF TVKOT,
-        LS_VKORG TYPE TVKOT.
+*---------------------------------------------------------------------*
+*  FORM LOAD_RESUBMIT
+*---------------------------------------------------------------------*
+FORM LOAD_RESUBMIT .
 
-  " Lấy Sales Org theo Company Code đã nhập
-  SELECT *
-    FROM TVKOT
-    INTO TABLE @LT_VKORG
-    WHERE SPRAS = @SY-LANGU
-      AND VKORG IN ( SELECT VKORG FROM TVKO WHERE BUKRS = @GV_COMPANY_CODE ).
+  DATA: LT_REQ TYPE SORTED TABLE OF ZEFA25_REQ_ID WITH UNIQUE KEY TABLE_LINE.
 
-  IF SY-SUBRC <> 0.
-    MESSAGE 'No Sales Organization found for this Company Code' TYPE 'I'.
-    EXIT.
+  "===============================================
+  " 1️⃣ Gom tất cả REQ_ID đang có trên ALV
+  "===============================================
+  LOOP AT GT_GEN INTO DATA(LS_GEN). INSERT LS_GEN-REQ_ID INTO TABLE LT_REQ. ENDLOOP.
+  LOOP AT GT_FI  INTO DATA(LS_FI). INSERT LS_FI-REQ_ID INTO TABLE LT_REQ. ENDLOOP.
+  LOOP AT GT_SA  INTO DATA(LS_SA). INSERT LS_SA-REQ_ID INTO TABLE LT_REQ. ENDLOOP.
+  LOOP AT GT_CR  INTO DATA(LS_CR). INSERT LS_CR-REQ_ID INTO TABLE LT_REQ. ENDLOOP.
+
+  IF LT_REQ IS INITIAL.
+    RETURN. "Không có gì để bổ sung
   ENDIF.
 
-  CALL FUNCTION 'F4IF_INT_TABLE_VALUE_REQUEST'
-    EXPORTING
-      RETFIELD    = 'VKORG'
-      DYNPPROG    = SY-REPID
-      DYNPNR      = SY-DYNNR
-      DYNPROFIELD = 'GV_SALES_ORG'
-      VALUE_ORG   = 'S'
-    TABLES
-      VALUE_TAB   = LT_VKORG
-    EXCEPTIONS
-      OTHERS      = 1.
-ENDFORM.
-*&---------------------------------------------------------------------*
-*& Form SETUP_LISTBOX
-*&---------------------------------------------------------------------*
-*& List box for status
-*&---------------------------------------------------------------------*
-FORM SETUP_LISTBOX .
+  "===============================================
+  " 2️⃣ Lấy đầy đủ GEN/FI/SA/CR từ Z-staging
+  "===============================================
+  DATA: LT_DB_GEN TYPE TABLE OF ZCUST_BP_STG_GEN,
+        LT_DB_FI  TYPE TABLE OF ZCUST_BP_STG_FI,
+        LT_DB_SA  TYPE TABLE OF ZCUST_BP_STG_SA,
+        LT_DB_CR  TYPE TABLE OF ZCUST_BP_STG_CR.
 
-  DATA: LT_VALUES    TYPE VRM_VALUES,
-        LT_VALUES_BP TYPE VRM_VALUES.
+  SELECT * FROM ZCUST_BP_STG_GEN INTO TABLE @LT_DB_GEN
+    FOR ALL ENTRIES IN @LT_REQ
+    WHERE REQ_ID = @LT_REQ-TABLE_LINE.
 
-  LT_VALUES = VALUE VRM_VALUES( ( KEY = 'SUBMITTED' )
-                                ( KEY = 'IMPORTED' )
-                                ( KEY = 'REJECTED' )
-                                ( KEY = 'REWORK' ) ).
+  SELECT * FROM ZCUST_BP_STG_FI INTO TABLE @LT_DB_FI
+    FOR ALL ENTRIES IN @LT_REQ
+    WHERE REQ_ID = @LT_REQ-TABLE_LINE.
 
-  CALL FUNCTION 'VRM_SET_VALUES'
-    EXPORTING
-      ID              = 'GV_STATUS'
-      VALUES          = LT_VALUES
-    EXCEPTIONS
-      ID_ILLEGAL_NAME = 1
-      OTHERS          = 2.
-  IF SY-SUBRC <> 0.
-* Implement suitable error handling here
-  ENDIF.
+  SELECT * FROM ZCUST_BP_STG_SA INTO TABLE @LT_DB_SA
+    FOR ALL ENTRIES IN @LT_REQ
+    WHERE REQ_ID = @LT_REQ-TABLE_LINE.
 
-  LT_VALUES_BP = VALUE VRM_VALUES( ( KEY = '1' TEXT = 'Person' )
-                                ( KEY = '2' TEXT = 'Organization')
-                                ( KEY = '3' TEXT = 'Group') ).
+  SELECT * FROM ZCUST_BP_STG_CR INTO TABLE @LT_DB_CR
+    FOR ALL ENTRIES IN @LT_REQ
+    WHERE REQ_ID = @LT_REQ-TABLE_LINE.
 
-  CALL FUNCTION 'VRM_SET_VALUES'
-    EXPORTING
-      ID              = 'GV_CREATE_BY'
-      VALUES          = LT_VALUES_BP
-    EXCEPTIONS
-      ID_ILLEGAL_NAME = 1
-      OTHERS          = 2.
-  IF SY-SUBRC <> 0.
-* Implement suitable error handling here
-  ENDIF.
+  "===============================================
+  " 3️⃣ Merge: chỉ append REQ_ID chưa có trong GT_*
+  "     (giả định 1 REQ_ID = 1 khách hàng / 1 record)
+  "===============================================
+  FIELD-SYMBOLS: <FS_GEN> TYPE ZCUST_BP_STG_GEN,
+                 <FS_FI>  TYPE ZCUST_BP_STG_FI,
+                 <FS_SA>  TYPE ZCUST_BP_STG_SA,
+                 <FS_CR>  TYPE ZCUST_BP_STG_CR.
 
-ENDFORM.
-*&---------------------------------------------------------------------*
-*& Form SUBMIT_REQUEST
-*&---------------------------------------------------------------------*
-*& text
-*&---------------------------------------------------------------------*
-FORM SUBMIT_REQUEST .
-  PERFORM GENERATE_REQUEST_ID.
-  PERFORM SAVE_SINGLE_BP.
-*  PERFORM TRIGGER_WORKFLOW.
+  LOOP AT LT_DB_GEN INTO DATA(LG).
+    READ TABLE GT_GEN ASSIGNING <FS_GEN> WITH KEY REQ_ID = LG-REQ_ID.
+    IF SY-SUBRC <> 0.
+      APPEND LG TO GT_GEN.
+    ENDIF.
+  ENDLOOP.
+
+  LOOP AT LT_DB_FI INTO DATA(LF).
+    READ TABLE GT_FI ASSIGNING <FS_FI> WITH KEY REQ_ID = LF-REQ_ID.
+    IF SY-SUBRC <> 0.
+      APPEND LF TO GT_FI.
+    ENDIF.
+  ENDLOOP.
+
+  LOOP AT LT_DB_SA INTO DATA(LS).
+    READ TABLE GT_SA ASSIGNING <FS_SA> WITH KEY REQ_ID = LS-REQ_ID.
+    IF SY-SUBRC <> 0.
+      APPEND LS TO GT_SA.
+    ENDIF.
+  ENDLOOP.
+
+  LOOP AT LT_DB_CR INTO DATA(LC).
+    READ TABLE GT_CR ASSIGNING <FS_CR> WITH KEY REQ_ID = LC-REQ_ID.
+    IF SY-SUBRC <> 0.
+      APPEND LC TO GT_CR.
+    ENDIF.
+  ENDLOOP.
+
 ENDFORM.
 *--------------------------------------------------------------------*
-* Form EXPORT_ERROR_DATA (Design Enhanced)
+* Form EXPORT_ERROR_DATA (Final Version – Dynamic by Upload Mode)
 *--------------------------------------------------------------------*
 FORM EXPORT_ERROR_DATA .
 
@@ -1875,44 +2575,82 @@ FORM EXPORT_ERROR_DATA .
         LT_ERR_SA  TYPE TABLE OF ZCUST_BP_STG_ERR,
         LT_ERR_CR  TYPE TABLE OF ZCUST_BP_STG_ERR.
 
+  DATA: LT_REQ_ALL TYPE SORTED TABLE OF ZEFA25_REQ_ID WITH UNIQUE KEY TABLE_LINE,
+        LV_USER    TYPE SYUNAME,
+        LV_MSG     TYPE STRING.
+
+  LV_USER = SY-UNAME.
+
+  "==============================================================
+  " 1️⃣ Lấy Error theo đúng chế độ Upload
+  "==============================================================
+  CASE GV_UPLOAD_MODE.
+
+      "------------------------------------------------------------
+      " Upload New (1) và Resubmit (2)
+      " -> Chỉ export lỗi của những REQ_ID đang có trên ALV
+      "------------------------------------------------------------
+    WHEN '1' OR '2'.
+
+      " Gom tất cả REQ_ID từ 4 staging tables đang active
+      LOOP AT GT_GEN INTO DATA(LS_GE). INSERT LS_GE-REQ_ID INTO TABLE LT_REQ_ALL. ENDLOOP.
+      LOOP AT GT_FI  INTO DATA(LS_FI). INSERT LS_FI-REQ_ID INTO TABLE LT_REQ_ALL. ENDLOOP.
+      LOOP AT GT_SA  INTO DATA(LS_SA). INSERT LS_SA-REQ_ID INTO TABLE LT_REQ_ALL. ENDLOOP.
+      LOOP AT GT_CR  INTO DATA(LS_CR). INSERT LS_CR-REQ_ID INTO TABLE LT_REQ_ALL. ENDLOOP.
+
+      IF LT_REQ_ALL IS INITIAL.
+        PERFORM POPUP_INFO USING 'Export Error' 'Không có REQ_ID nào trong ALV để export lỗi.'.
+        RETURN.
+      ENDIF.
+
+      " Lấy lỗi đúng theo REQ_ID active
+      SELECT *
+        FROM ZCUST_BP_STG_ERR
+        INTO TABLE @LT_ERR_ALL
+        FOR ALL ENTRIES IN @LT_REQ_ALL
+        WHERE REQ_ID = @LT_REQ_ALL-TABLE_LINE.
+
+      "------------------------------------------------------------
+      " Your Record (3)
+      " -> Export tất cả lỗi của user
+      "------------------------------------------------------------
+    WHEN '3'.
+
+      SELECT *
+        FROM ZCUST_BP_STG_ERR
+        INTO TABLE @LT_ERR_ALL
+        WHERE CREATED_BY = @LV_USER
+          AND STATUS     = 'UNFIXED'.
+
+      IF LT_ERR_ALL IS INITIAL.
+        SELECT *
+          FROM ZCUST_BP_STG_ERR
+          INTO TABLE @LT_ERR_ALL
+          WHERE CREATED_BY = @LV_USER.
+      ENDIF.
+
+      "------------------------------------------------------------
+      " Unknown mode → báo lỗi
+      "------------------------------------------------------------
+    WHEN OTHERS.
+      PERFORM POPUP_INFO USING 'Export Error' 'Không xác định được chế độ upload.'.
+      RETURN.
+
+  ENDCASE.
+
+  IF LT_ERR_ALL IS INITIAL.
+    PERFORM POPUP_INFO USING 'Export Error' 'Không tìm thấy lỗi để export.'.
+    RETURN.
+  ENDIF.
+
+  "==============================================================
+  " 2️⃣ Chia lỗi theo bảng GEN/FI/SA/CR
+  "==============================================================
   DATA: LT_REQ_GEN TYPE TABLE OF ZEFA25_REQ_ID,
         LT_REQ_FI  TYPE TABLE OF ZEFA25_REQ_ID,
         LT_REQ_SA  TYPE TABLE OF ZEFA25_REQ_ID,
         LT_REQ_CR  TYPE TABLE OF ZEFA25_REQ_ID.
 
-  DATA: LO_EXCEL       TYPE REF TO ZCL_EXCEL,
-        LO_WRITER      TYPE REF TO ZCL_EXCEL_WRITER_2007,
-        LV_PATH        TYPE STRING,
-        LV_FULL        TYPE STRING,
-        LV_USER        TYPE SYUNAME,
-        LV_MSG         TYPE STRING,
-        LV_FILE        TYPE STRING,
-        LV_USER_ACTION TYPE I.
-
-  LV_USER = SY-UNAME.
-
-  "==============================================================
-  " 1️⃣ Lấy toàn bộ lỗi UNFIXED của user
-  "==============================================================
-  SELECT * FROM ZCUST_BP_STG_ERR
-    INTO TABLE LT_ERR_ALL
-    WHERE CREATED_BY = LV_USER
-      AND STATUS     = 'UNFIXED'.
-
-  IF LT_ERR_ALL IS INITIAL.
-    SELECT * FROM ZCUST_BP_STG_ERR
-      INTO TABLE LT_ERR_ALL
-      WHERE CREATED_BY = LV_USER.
-  ENDIF.
-
-  IF LT_ERR_ALL IS INITIAL.
-    PERFORM POPUP_INFO USING 'No Errors' 'Không có lỗi nào để export.'.
-    RETURN.
-  ENDIF.
-
-  "==============================================================
-  " 2️⃣ Chia theo bảng GEN/FI/SA
-  "==============================================================
   LOOP AT LT_ERR_ALL INTO DATA(LS_ERR).
     CASE LS_ERR-TABLE_NAME.
       WHEN 'GEN'.
@@ -1936,64 +2674,72 @@ FORM EXPORT_ERROR_DATA .
   SORT LT_REQ_CR.  DELETE ADJACENT DUPLICATES FROM LT_REQ_CR.
 
   "==============================================================
-  " 3️⃣ Đọc dữ liệu staging tương ứng
+  " 3️⃣ Lấy dữ liệu staging theo lỗi
   "==============================================================
   DATA: LT_GEN TYPE TABLE OF ZCUST_BP_STG_GEN,
         LT_FI  TYPE TABLE OF ZCUST_BP_STG_FI,
         LT_SA  TYPE TABLE OF ZCUST_BP_STG_SA,
         LT_CR  TYPE TABLE OF ZCUST_BP_STG_CR.
 
-  IF NOT LT_REQ_GEN IS INITIAL.
+  IF LT_REQ_GEN IS NOT INITIAL.
     SELECT * FROM ZCUST_BP_STG_GEN
+      INTO TABLE @LT_GEN
       FOR ALL ENTRIES IN @LT_REQ_GEN
-      WHERE REQ_ID = @LT_REQ_GEN-TABLE_LINE
-      INTO TABLE @LT_GEN.
+      WHERE REQ_ID = @LT_REQ_GEN-TABLE_LINE.
   ENDIF.
 
-  IF NOT LT_REQ_FI IS INITIAL.
+  IF LT_REQ_FI IS NOT INITIAL.
     SELECT * FROM ZCUST_BP_STG_FI
+      INTO TABLE @LT_FI
       FOR ALL ENTRIES IN @LT_REQ_FI
-      WHERE REQ_ID = @LT_REQ_FI-TABLE_LINE
-      INTO TABLE @LT_FI.
+      WHERE REQ_ID = @LT_REQ_FI-TABLE_LINE.
   ENDIF.
 
-  IF NOT LT_REQ_SA IS INITIAL.
+  IF LT_REQ_SA IS NOT INITIAL.
     SELECT * FROM ZCUST_BP_STG_SA
+      INTO TABLE @LT_SA
       FOR ALL ENTRIES IN @LT_REQ_SA
-      WHERE REQ_ID = @LT_REQ_SA-TABLE_LINE
-      INTO TABLE @LT_SA.
+      WHERE REQ_ID = @LT_REQ_SA-TABLE_LINE.
   ENDIF.
 
-  IF NOT LT_REQ_CR IS INITIAL.
+  IF LT_REQ_CR IS NOT INITIAL.
     SELECT * FROM ZCUST_BP_STG_CR
+      INTO TABLE @LT_CR
       FOR ALL ENTRIES IN @LT_REQ_CR
-      WHERE REQ_ID = @LT_REQ_CR-TABLE_LINE
-      INTO TABLE @LT_CR.
+      WHERE REQ_ID = @LT_REQ_CR-TABLE_LINE.
   ENDIF.
 
   "==============================================================
-  " 4️⃣ Tạo workbook và sheet
+  " 4️⃣ Tạo workbook Excel + Summary + Chi tiết lỗi
   "==============================================================
+  DATA: LO_EXCEL       TYPE REF TO ZCL_EXCEL,
+        LO_WRITER      TYPE REF TO ZCL_EXCEL_WRITER_2007,
+        LV_PATH        TYPE STRING,
+        LV_FULL        TYPE STRING,
+        LV_FILE        TYPE STRING,
+        LV_USER_ACTION TYPE I,
+        LV_XSTR        TYPE XSTRING,
+        LT_BIN         TYPE SOLIX_TAB,
+        LV_SIZE        TYPE I.
+
   CREATE OBJECT LO_EXCEL.
 
-  "=== Add styled summary sheet ===
   PERFORM ADD_SUMMARY_SHEET USING LO_EXCEL LT_ERR_ALL.
-
-  "=== Add detailed error sheets ===
-  PERFORM ADD_ERROR_SHEET USING LO_EXCEL 'GEN Errors' LT_GEN LT_ERR_GEN.
-  PERFORM ADD_ERROR_SHEET USING LO_EXCEL 'FI Errors'  LT_FI  LT_ERR_FI.
-  PERFORM ADD_ERROR_SHEET USING LO_EXCEL 'SA Errors'  LT_SA  LT_ERR_SA.
-  PERFORM ADD_ERROR_SHEET USING LO_EXCEL 'CR Errors'  LT_CR  LT_ERR_CR.
+  PERFORM ADD_ERROR_SHEET   USING LO_EXCEL 'GEN Errors' LT_GEN LT_ERR_GEN.
+  PERFORM ADD_ERROR_SHEET   USING LO_EXCEL 'FI Errors'  LT_FI  LT_ERR_FI.
+  PERFORM ADD_ERROR_SHEET   USING LO_EXCEL 'SA Errors'  LT_SA  LT_ERR_SA.
+  PERFORM ADD_ERROR_SHEET   USING LO_EXCEL 'CR Errors'  LT_CR  LT_ERR_CR.
 
   "==============================================================
-  " 5️⃣ Ghi file Excel
+  " 5️⃣ Lưu file
   "==============================================================
   CREATE OBJECT LO_WRITER.
-
+  DATA(LV_DATE)   = |{ SY-DATUM+0(4) }-{ SY-DATUM+4(2) }-{ SY-DATUM+6(2) }|.
+  DATA(FILENAME) = |BP_Error_FixPack.{ LV_DATE }.xlsx| .
   CALL FUNCTION 'GUI_FILE_SAVE_DIALOG'
     EXPORTING
       DEFAULT_EXTENSION = 'xlsx'
-      DEFAULT_FILE_NAME = 'BP_Error_FixPack.xlsx'
+      DEFAULT_FILE_NAME = FILENAME
     IMPORTING
       FILENAME          = LV_FILE
       PATH              = LV_PATH
@@ -2004,10 +2750,6 @@ FORM EXPORT_ERROR_DATA .
     PERFORM POPUP_INFO USING 'Cancelled' 'User cancelled export.'.
     RETURN.
   ENDIF.
-
-  DATA: LV_XSTR TYPE XSTRING,
-        LT_BIN  TYPE SOLIX_TAB,
-        LV_SIZE TYPE I.
 
   LV_XSTR = LO_WRITER->ZIF_EXCEL_WRITER~WRITE_FILE( LO_EXCEL ).
 
@@ -2020,8 +2762,10 @@ FORM EXPORT_ERROR_DATA .
       BINARY_TAB    = LT_BIN.
 
   CL_GUI_FRONTEND_SERVICES=>GUI_DOWNLOAD(
-    EXPORTING FILENAME = LV_FULL FILETYPE = 'BIN' BIN_FILESIZE = LV_SIZE
-    CHANGING  DATA_TAB = LT_BIN ).
+    EXPORTING FILENAME     = LV_FULL
+              FILETYPE     = 'BIN'
+              BIN_FILESIZE = LV_SIZE
+    CHANGING  DATA_TAB     = LT_BIN ).
 
   CONCATENATE 'File exported successfully:' LV_FULL INTO LV_MSG SEPARATED BY SPACE.
   PERFORM POPUP_INFO USING 'Done' LV_MSG.
@@ -2078,9 +2822,116 @@ FORM LOAD_USER_RECORD .
 *--------------------------------------------------------------------*
   GV_UPLOAD_MODE = '3'.
   GV_ACTIVE_VIEW = 'G'.
+  GV_ROW_MODE = ABAP_FALSE.
 
   CALL SCREEN 0200.
 
+ENDFORM.
+*-----------------------------------------------------------------------SINGLE REQUEST-----------------------------------------------------------------------
+*&---------------------------------------------------------------------*
+*& Form F4_SALES_ORG
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM F4_SALES_ORG .
+  DATA: LT_VKORG TYPE TABLE OF TVKOT,
+        LS_VKORG TYPE TVKOT.
+
+  " Lấy Sales Org theo Company Code đã nhập
+  SELECT *
+    FROM TVKOT
+    INTO TABLE @LT_VKORG
+    WHERE SPRAS = @SY-LANGU
+      AND VKORG IN ( SELECT VKORG FROM TVKO WHERE BUKRS = @GV_COMPANY_CODE ).
+
+  IF SY-SUBRC <> 0.
+    MESSAGE S051(ZCRP_MSG) DISPLAY LIKE 'E'.
+    EXIT.
+  ENDIF.
+
+  CALL FUNCTION 'F4IF_INT_TABLE_VALUE_REQUEST'
+    EXPORTING
+      RETFIELD    = 'VKORG'
+      DYNPPROG    = SY-REPID
+      DYNPNR      = SY-DYNNR
+      DYNPROFIELD = 'GV_SALES_ORG'
+      VALUE_ORG   = 'S'
+    TABLES
+      VALUE_TAB   = LT_VKORG
+    EXCEPTIONS
+      OTHERS      = 1.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form SETUP_LISTBOX
+*&---------------------------------------------------------------------*
+*& List box for status
+*&---------------------------------------------------------------------*
+FORM SETUP_LISTBOX .
+
+  DATA: LT_VALUES_RT TYPE VRM_VALUES,
+        LT_VALUES    TYPE VRM_VALUES,
+        LT_VALUES_TP TYPE VRM_VALUES.
+
+  LT_VALUES_RT = VALUE VRM_VALUES( ( KEY = 'SINGLE' )
+                                   (  KEY = 'MASS_UPLD' ) ).
+
+  CALL FUNCTION 'VRM_SET_VALUES'
+    EXPORTING
+      ID              = 'GV_REQ_TYPE'
+      VALUES          = LT_VALUES_RT
+    EXCEPTIONS
+      ID_ILLEGAL_NAME = 1
+      OTHERS          = 2.
+  IF SY-SUBRC <> 0.
+* Implement suitable error handling here
+  ENDIF.
+
+
+  LT_VALUES = VALUE VRM_VALUES( ( KEY = 'SUBMITTED' )
+                                ( KEY = 'APPROVED' )
+                                ( KEY = 'REJECTED' )
+                                ( KEY = 'REWORK' )
+                                ( KEY = 'RESUBMIT') ).
+
+  CALL FUNCTION 'VRM_SET_VALUES'
+    EXPORTING
+      ID              = 'GV_STATUS'
+      VALUES          = LT_VALUES
+    EXCEPTIONS
+      ID_ILLEGAL_NAME = 1
+      OTHERS          = 2.
+  IF SY-SUBRC <> 0.
+* Implement suitable error handling here
+  ENDIF.
+
+  LT_VALUES_TP = VALUE VRM_VALUES( ( KEY = '1' TEXT = 'Person' )
+                                   ( KEY = '2' TEXT = 'Organization' )
+                                   ( KEY = '3' TEXT = 'Group' ) ).
+
+  CALL FUNCTION 'VRM_SET_VALUES'
+    EXPORTING
+      ID              = 'GV_CUSTOMER_TYPE'
+      VALUES          = LT_VALUES_TP
+    EXCEPTIONS
+      ID_ILLEGAL_NAME = 1
+      OTHERS          = 2.
+  IF SY-SUBRC <> 0.
+* Implement suitable error handling here
+  ENDIF.
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form SUBMIT_REQUEST
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM SUBMIT_REQUEST .
+  PERFORM GENERATE_REQUEST_ID.
+  PERFORM SAVE_SINGLE_BP.
+*  PERFORM TRIGGER_WORKFLOW.
 ENDFORM.
 *&---------------------------------------------------------------------*
 *& Form generate_request_id
@@ -2137,11 +2988,11 @@ FORM SAVE_SINGLE_BP .
   GS_GEN-REQ_ID = GS_REQ_HDR-REQ_ID.
   CASE GS_GEN-BP_TYPE.
     WHEN '1'.
-      GS_GEN-FIRST_NAME = GV_GEN-NAME1.
-      GS_GEN-LAST_NAME  = GV_GEN-NAME2.
+      GS_GEN-FIRST_NAME = GV_NAME1.
+      GS_GEN-LAST_NAME  = GV_NAME2.
     WHEN OTHERS.
-      GS_GEN-NAME1 = GV_GEN-NAME1.
-      GS_GEN-NAME2 = GV_GEN-NAME2.
+      GS_GEN-NAME1 = GV_NAME1.
+      GS_GEN-NAME2 = GV_NAME2.
   ENDCASE.
   GS_GEN-CREATED_BY = GS_REQ_HDR-CREATED_BY.
   GS_GEN-CREATED_AT = GS_REQ_HDR-CREATED_AT.
@@ -2161,7 +3012,7 @@ FORM SAVE_SINGLE_BP .
   LOOP AT GT_OUTPUT_TAX INTO GS_OUTPUT_TAX.
     CLEAR GS_TAX.
     MOVE-CORRESPONDING GS_OUTPUT_TAX TO GS_TAX.  " copy các field trùng tên
-    GS_TAX-ALAND = GS_OUTPUT_TAX-TALND.
+    GS_TAX-ALAND = GS_OUTPUT_TAX-ALAND.
     GS_TAX-MANDT  = SY-MANDT.
     GS_TAX-REQ_ID = GS_REQ_HDR-REQ_ID.
     GS_TAX-CREATED_BY = GS_REQ_HDR-CREATED_BY.
@@ -2170,10 +3021,10 @@ FORM SAVE_SINGLE_BP .
   ENDLOOP.
 
 *  Credit data
-GS_CR-MANDT = SY-MANDT.
-GS_CR-REQ_ID = GS_REQ_HDR-REQ_ID.
-GS_CR-CREATED_BY = GS_REQ_HDR-CREATED_BY.
-GS_CR-CREATED_AT = GS_REQ_HDR-CREATED_AT.
+  GS_CR-MANDT = SY-MANDT.
+  GS_CR-REQ_ID = GS_REQ_HDR-REQ_ID.
+  GS_CR-CREATED_BY = GS_REQ_HDR-CREATED_BY.
+  GS_CR-CREATED_AT = GS_REQ_HDR-CREATED_AT.
 
   INSERT ZCUST_BP_REQ_HDR FROM GS_REQ_HDR.
   INSERT ZCUST_BP_STG_GEN FROM GS_GEN.
@@ -2185,33 +3036,33 @@ GS_CR-CREATED_AT = GS_REQ_HDR-CREATED_AT.
     INSERT ZCUST_BP_STG_TAX FROM <FS_TAX>.
   ENDLOOP.
 
-  IF SY-SUBRC = 0.
-    COMMIT WORK AND WAIT.
-    MESSAGE S003(ZCRP_MSG) WITH GS_REQ_HDR-REQ_ID.
-  ELSE.
-    ROLLBACK WORK.
-    MESSAGE E004(ZCRP_MSG).
-  ENDIF.
+*  IF SY-SUBRC = 0.
+*    COMMIT WORK AND WAIT.
+*    MESSAGE S003(ZCRP_MSG) WITH GS_REQ_HDR-REQ_ID.
+*  ELSE.
+*    ROLLBACK WORK.
+*    MESSAGE E004(ZCRP_MSG).
+*  ENDIF.
 
   TRY.
-      ZCL_CRP_WF_LEAD_OBJ=>raise_event_created(
+      ZCL_CRP_WF_LEAD_OBJ=>RAISE_EVENT_CREATED(
         EXPORTING
-          iv_request_id = GS_REQ_HDR-REQ_ID
-          iv_approver   = LV_APPROVER
+          IV_REQUEST_ID = GS_REQ_HDR-REQ_ID
+          IV_APPROVER   = LV_APPROVER
         IMPORTING
-          es_return     = DATA(ls_return)
+          ES_RETURN     = DATA(LS_RETURN)
       ).
 
-      IF ls_return-type = 'E' OR ls_return-type = 'A'.
-        MESSAGE |Dữ liệu đã được tạo, nhưng gặp lỗi khi gọi method raise: { ls_return-message }| TYPE 'E'.
+      IF LS_RETURN-TYPE = 'E' OR LS_RETURN-TYPE = 'A'.
+        MESSAGE E024(ZCRP_MSG) WITH LS_RETURN-MESSAGE.
       ELSE.
         COMMIT WORK.
         GD_SCREEN_MODE = GC_MODE_DISPLAY.
-        MESSAGE |Tạo dữ liệu và gửi tín hiệu workflow thành công cho REQ_ID: { GS_REQ_HDR-REQ_ID }| TYPE 'S'.
+        MESSAGE S023(ZCRP_MSG) WITH GS_REQ_HDR-REQ_ID .
       ENDIF.
-    CATCH cx_static_check cx_sy_dyn_call_illegal_method.
-      MESSAGE 'Lỗi nghiêm trọng: Class hoặc Method `zz_cust_workflow_crp=>raise_event_created` không tìm thấy.' TYPE 'E'.
-       ROLLBACK WORK.
+    CATCH CX_STATIC_CHECK CX_SY_DYN_CALL_ILLEGAL_METHOD.
+*      MESSAGE 'Lỗi nghiêm trọng: Class hoặc Method `zz_cust_workflow_crp=>raise_event_created` không tìm thấy.' TYPE 'E'.
+      ROLLBACK WORK.
   ENDTRY.
 ENDFORM.
 *&---------------------------------------------------------------------*
@@ -2267,7 +3118,7 @@ FORM F4_SALES_ORGANIZATION  USING    I_FIELD_VKORG
          C~VTEXT AS VTWEG_TXT,
          A~SPART,
          D~VTEXT AS SPART_TXT
-    FROM TVTA AS A
+    FROM ZCRP_WF_APPR AS A
     LEFT JOIN TVKOT AS B ON B~VKORG = A~VKORG AND B~SPRAS = @SY-LANGU
     LEFT JOIN TVTWT AS C ON C~VTWEG = A~VTWEG AND C~SPRAS = @SY-LANGU
     LEFT JOIN TSPAT AS D ON D~SPART = A~SPART AND D~SPRAS = @SY-LANGU
@@ -2353,7 +3204,7 @@ FORM F4_DISTRIBUTION  USING    I_FIELD_VKORG
        C~VTEXT AS VTWEG_TXT,
        A~SPART,
        D~VTEXT AS SPART_TXT
-  FROM TVTA AS A
+  FROM ZCRP_WF_APPR AS A
   LEFT JOIN TVKOT AS B ON B~VKORG = A~VKORG AND B~SPRAS = @SY-LANGU
   LEFT JOIN TVTWT AS C ON C~VTWEG = A~VTWEG AND C~SPRAS = @SY-LANGU
   LEFT JOIN TSPAT AS D ON D~SPART = A~SPART AND D~SPRAS = @SY-LANGU
@@ -2439,7 +3290,7 @@ FORM F4_DIVISION  USING    I_FIELD_VKORG
        C~VTEXT AS VTWEG_TXT,
        A~SPART,
        D~VTEXT AS SPART_TXT
-  FROM TVTA AS A
+  FROM ZCRP_WF_APPR AS A
   LEFT JOIN TVKOT AS B ON B~VKORG = A~VKORG AND B~SPRAS = @SY-LANGU
   LEFT JOIN TVTWT AS C ON C~VTWEG = A~VTWEG AND C~SPRAS = @SY-LANGU
   LEFT JOIN TSPAT AS D ON D~SPART = A~SPART AND D~SPRAS = @SY-LANGU
@@ -2468,384 +3319,389 @@ FORM F4_DIVISION  USING    I_FIELD_VKORG
       OTHERS          = 0.
 
 ENDFORM.
+*-----------------------------------------------------------------------OVERVIEW-----------------------------------------------------------------------
 *&---------------------------------------------------------------------*
 *& Form REFRESH_ALV_DATA_0400
 *&   - View Mode = 'A': Admin view, đọc 4 staging table GEN/FI/SA/CR
 *&   - View Mode = 'U': User view, đọc ZCUST_BP_REQ_HDR
 *&   - Áp dụng filter: GV_FILT_STATUS, GV_FILT_DATE_LOW/HIGH
 *&---------------------------------------------------------------------*
-FORM refresh_alv_data_0400.
+FORM REFRESH_ALV_DATA_0400.
 
-  CLEAR gt_report.
+  CLEAR GT_REPORT.
 
   "=== Load decision comments for all REQ_ID ===
-  DATA: lt_decision TYPE TABLE OF zcust_bp_req_hdr.
+  DATA: LT_DECISION TYPE TABLE OF ZCUST_BP_REQ_HDR.
 
-  SELECT req_id,
-         decision_comments
-    FROM zcust_bp_req_hdr
-    INTO CORRESPONDING FIELDS OF TABLE @lt_decision.
+  SELECT REQ_ID,
+         DECISION_COMMENTS
+    FROM ZCUST_BP_REQ_HDR
+    INTO CORRESPONDING FIELDS OF TABLE @LT_DECISION.
 
   "============================================================
   " 0) Nếu chưa chọn thì mặc định Admin view
   "============================================================
-  IF gv_view_mode IS INITIAL.
-    gv_view_mode = 'A'.
+  IF GV_VIEW_MODE IS INITIAL.
+    GV_VIEW_MODE = 'A'.
   ENDIF.
 
   "------------------------------------------------------------
   " 1) USER VIEW MODE
   "------------------------------------------------------------
-  IF gv_view_mode = 'U'.
+  IF GV_VIEW_MODE = 'U'.
 
-    DATA: lt_hdr TYPE TABLE OF zcust_bp_req_hdr.
+    DATA: LT_HDR TYPE TABLE OF ZCUST_BP_REQ_HDR.
 
-    SELECT req_id,
-           status,
-           requester,
-           submitted_on
-      FROM zcust_bp_req_hdr
-      INTO CORRESPONDING FIELDS OF TABLE @lt_hdr
-      WHERE status IN ('APPROVED','REJECTED','REWORK').
+    SELECT REQ_ID,
+           STATUS,
+           REQUESTER,
+           SUBMITTED_ON
+      FROM ZCUST_BP_REQ_HDR
+      INTO CORRESPONDING FIELDS OF TABLE @LT_HDR
+      WHERE STATUS IN ('APPROVED','REJECTED','REWORK').
 
-    LOOP AT lt_hdr ASSIGNING FIELD-SYMBOL(<hdr>).
+    LOOP AT LT_HDR ASSIGNING FIELD-SYMBOL(<HDR>).
 
-      IF gv_flt_reqid IS NOT INITIAL
-         AND <hdr>-req_id <> gv_flt_reqid.
+      IF GV_FLT_REQID IS NOT INITIAL
+         AND <HDR>-REQ_ID <> GV_FLT_REQID.
         CONTINUE.
       ENDIF.
 
-      IF gv_flt_status IS NOT INITIAL
-         AND <hdr>-status <> gv_flt_status.
+      IF GV_FLT_STATUS IS NOT INITIAL
+         AND <HDR>-STATUS <> GV_FLT_STATUS.
         CONTINUE.
       ENDIF.
 
-      APPEND VALUE ty_report(
-         req_id       = <hdr>-req_id
-         status       = <hdr>-status
-         created_by   = <hdr>-requester
-         created_at   = <hdr>-submitted_on
-         entity       = 'HD'
-         message_text = space ) TO gt_report.
+      APPEND VALUE TY_REPORT(
+         REQ_ID       = <HDR>-REQ_ID
+         STATUS       = <HDR>-STATUS
+         CREATED_BY   = <HDR>-REQUESTER
+         CREATED_AT   = <HDR>-SUBMITTED_ON
+         ENTITY       = 'HD'
+         MESSAGE_TEXT = SPACE ) TO GT_REPORT.
     ENDLOOP.
 
-  "------------------------------------------------------------
-  " 2) ADMIN VIEW MODE
-  "------------------------------------------------------------
+    "------------------------------------------------------------
+    " 2) ADMIN VIEW MODE
+    "------------------------------------------------------------
   ELSE.
 
-    DATA: lt_gen TYPE TABLE OF zcust_bp_stg_gen,
-          lt_fi  TYPE TABLE OF zcust_bp_stg_fi,
-          lt_sa  TYPE TABLE OF zcust_bp_stg_sa,
-          lt_cr  TYPE TABLE OF zcust_bp_stg_cr,
-          lt_log TYPE TABLE OF zcust_bp_log.
+    DATA: LT_GEN TYPE TABLE OF ZCUST_BP_STG_GEN,
+          LT_FI  TYPE TABLE OF ZCUST_BP_STG_FI,
+          LT_SA  TYPE TABLE OF ZCUST_BP_STG_SA,
+          LT_CR  TYPE TABLE OF ZCUST_BP_STG_CR,
+          LT_LOG TYPE TABLE OF ZCUST_BP_REQ_HDR.
 
     " GEN
-    SELECT req_id, status, created_by, created_at
-      FROM zcust_bp_stg_gen
-      INTO CORRESPONDING FIELDS OF TABLE @lt_gen.
+    SELECT REQ_ID, STATUS, CREATED_BY, CREATED_AT
+      FROM ZCUST_BP_STG_GEN
+      INTO CORRESPONDING FIELDS OF TABLE @LT_GEN.
 
-    LOOP AT lt_gen ASSIGNING FIELD-SYMBOL(<gen>).
+    LOOP AT LT_GEN ASSIGNING FIELD-SYMBOL(<GEN>).
 
-      IF gv_flt_reqid IS NOT INITIAL
-         AND <gen>-req_id <> gv_flt_reqid.
+      IF GV_FLT_REQID IS NOT INITIAL
+         AND <GEN>-REQ_ID <> GV_FLT_REQID.
         CONTINUE.
       ENDIF.
 
-      IF gv_flt_status IS NOT INITIAL
-         AND <gen>-status <> gv_flt_status.
+      IF GV_FLT_STATUS IS NOT INITIAL
+         AND <GEN>-STATUS <> GV_FLT_STATUS.
         CONTINUE.
       ENDIF.
 
-      IF gv_flt_created_by IS NOT INITIAL
-         AND <gen>-created_by <> gv_flt_created_by.
+      IF GV_FLT_CREATED_BY IS NOT INITIAL
+         AND <GEN>-CREATED_BY <> GV_FLT_CREATED_BY.
         CONTINUE.
       ENDIF.
 
-      APPEND VALUE ty_report(
-        req_id       = <gen>-req_id
-        status       = <gen>-status
-        created_by   = <gen>-created_by
-        created_at   = <gen>-created_at
-        entity       = 'GE'
-        message_text = space ) TO gt_report.
+      APPEND VALUE TY_REPORT(
+        REQ_ID       = <GEN>-REQ_ID
+        STATUS       = <GEN>-STATUS
+        CREATED_BY   = <GEN>-CREATED_BY
+        CREATED_AT   = <GEN>-CREATED_AT
+        ENTITY       = 'GE'
+        MESSAGE_TEXT = SPACE ) TO GT_REPORT.
     ENDLOOP.
 
     " FI
-    SELECT req_id, status, created_by, created_at
-      FROM zcust_bp_stg_fi
-      INTO CORRESPONDING FIELDS OF TABLE @lt_fi.
+    SELECT REQ_ID, STATUS, CREATED_BY, CREATED_AT
+      FROM ZCUST_BP_STG_FI
+      INTO CORRESPONDING FIELDS OF TABLE @LT_FI.
 
-    LOOP AT lt_fi ASSIGNING FIELD-SYMBOL(<fi>).
+    LOOP AT LT_FI ASSIGNING FIELD-SYMBOL(<FI>).
 
-      IF gv_flt_reqid IS NOT INITIAL
-         AND <fi>-req_id <> gv_flt_reqid.
+      IF GV_FLT_REQID IS NOT INITIAL
+         AND <FI>-REQ_ID <> GV_FLT_REQID.
         CONTINUE.
       ENDIF.
 
-      IF gv_flt_status IS NOT INITIAL
-         AND <fi>-status <> gv_flt_status.
+      IF GV_FLT_STATUS IS NOT INITIAL
+         AND <FI>-STATUS <> GV_FLT_STATUS.
         CONTINUE.
       ENDIF.
 
-      IF gv_flt_created_by IS NOT INITIAL
-         AND <fi>-created_by <> gv_flt_created_by.
+      IF GV_FLT_CREATED_BY IS NOT INITIAL
+         AND <FI>-CREATED_BY <> GV_FLT_CREATED_BY.
         CONTINUE.
       ENDIF.
 
-      APPEND VALUE ty_report(
-        req_id       = <fi>-req_id
-        status       = <fi>-status
-        created_by   = <fi>-created_by
-        created_at   = <fi>-created_at
-        entity       = 'FI'
-        message_text = space ) TO gt_report.
+      APPEND VALUE TY_REPORT(
+        REQ_ID       = <FI>-REQ_ID
+        STATUS       = <FI>-STATUS
+        CREATED_BY   = <FI>-CREATED_BY
+        CREATED_AT   = <FI>-CREATED_AT
+        ENTITY       = 'FI'
+        MESSAGE_TEXT = SPACE ) TO GT_REPORT.
     ENDLOOP.
 
     " SA
-    SELECT req_id, status, created_by, created_at
-      FROM zcust_bp_stg_sa
-      INTO CORRESPONDING FIELDS OF TABLE @lt_sa.
+    SELECT REQ_ID, STATUS, CREATED_BY, CREATED_AT
+      FROM ZCUST_BP_STG_SA
+      INTO CORRESPONDING FIELDS OF TABLE @LT_SA.
 
-    LOOP AT lt_sa ASSIGNING FIELD-SYMBOL(<sa>).
+    LOOP AT LT_SA ASSIGNING FIELD-SYMBOL(<SA>).
 
-      IF gv_flt_reqid IS NOT INITIAL
-         AND <sa>-req_id <> gv_flt_reqid.
+      IF GV_FLT_REQID IS NOT INITIAL
+         AND <SA>-REQ_ID <> GV_FLT_REQID.
         CONTINUE.
       ENDIF.
 
-      IF gv_flt_status IS NOT INITIAL
-         AND <sa>-status <> gv_flt_status.
+      IF GV_FLT_STATUS IS NOT INITIAL
+         AND <SA>-STATUS <> GV_FLT_STATUS.
         CONTINUE.
       ENDIF.
 
-      IF gv_flt_created_by IS NOT INITIAL
-         AND <sa>-created_by <> gv_flt_created_by.
+      IF GV_FLT_CREATED_BY IS NOT INITIAL
+         AND <SA>-CREATED_BY <> GV_FLT_CREATED_BY.
         CONTINUE.
       ENDIF.
 
-      APPEND VALUE ty_report(
-        req_id       = <sa>-req_id
-        status       = <sa>-status
-        created_by   = <sa>-created_by
-        created_at   = <sa>-created_at
-        entity       = 'SA'
-        message_text = space ) TO gt_report.
+      APPEND VALUE TY_REPORT(
+        REQ_ID       = <SA>-REQ_ID
+        STATUS       = <SA>-STATUS
+        CREATED_BY   = <SA>-CREATED_BY
+        CREATED_AT   = <SA>-CREATED_AT
+        ENTITY       = 'SA'
+        MESSAGE_TEXT = SPACE ) TO GT_REPORT.
     ENDLOOP.
 
     " CR
-    SELECT req_id, status, created_by, created_at
-      FROM zcust_bp_stg_cr
-      INTO CORRESPONDING FIELDS OF TABLE @lt_cr.
+    SELECT REQ_ID, STATUS, CREATED_BY, CREATED_AT
+      FROM ZCUST_BP_STG_CR
+      INTO CORRESPONDING FIELDS OF TABLE @LT_CR.
 
-    LOOP AT lt_cr ASSIGNING FIELD-SYMBOL(<cr>).
+    LOOP AT LT_CR ASSIGNING FIELD-SYMBOL(<CR>).
 
-      IF gv_flt_reqid IS NOT INITIAL
-         AND <cr>-req_id <> gv_flt_reqid.
+      IF GV_FLT_REQID IS NOT INITIAL
+         AND <CR>-REQ_ID <> GV_FLT_REQID.
         CONTINUE.
       ENDIF.
 
-      IF gv_flt_status IS NOT INITIAL
-         AND <cr>-status <> gv_flt_status.
+      IF GV_FLT_STATUS IS NOT INITIAL
+         AND <CR>-STATUS <> GV_FLT_STATUS.
         CONTINUE.
       ENDIF.
 
-      IF gv_flt_created_by IS NOT INITIAL
-         AND <cr>-created_by <> gv_flt_created_by.
+      IF GV_FLT_CREATED_BY IS NOT INITIAL
+         AND <CR>-CREATED_BY <> GV_FLT_CREATED_BY.
         CONTINUE.
       ENDIF.
 
-      APPEND VALUE ty_report(
-        req_id       = <cr>-req_id
-        status       = <cr>-status
-        created_by   = <cr>-created_by
-        created_at   = <cr>-created_at
-        entity       = 'CR'
-        message_text = space ) TO gt_report.
+      APPEND VALUE TY_REPORT(
+        REQ_ID       = <CR>-REQ_ID
+        STATUS       = <CR>-STATUS
+        CREATED_BY   = <CR>-CREATED_BY
+        CREATED_AT   = <CR>-CREATED_AT
+        ENTITY       = 'CR'
+        MESSAGE_TEXT = SPACE ) TO GT_REPORT.
     ENDLOOP.
 
     " LOG
-    SELECT req_id, message
-      FROM zcust_bp_log
-      INTO CORRESPONDING FIELDS OF TABLE @lt_log.
+    SELECT REQ_ID, DECISION_COMMENTS
+      FROM ZCUST_BP_REQ_HDR
+      INTO CORRESPONDING FIELDS OF TABLE @LT_LOG.
 
-    LOOP AT gt_report ASSIGNING FIELD-SYMBOL(<rep>).
-      READ TABLE lt_log WITH KEY req_id = <rep>-req_id INTO DATA(ls_log).
-      IF sy-subrc = 0.
-        <rep>-message_text = ls_log-message.
+    LOOP AT GT_REPORT ASSIGNING FIELD-SYMBOL(<REP>).
+      READ TABLE LT_LOG WITH KEY REQ_ID = <REP>-REQ_ID INTO DATA(LS_LOG).
+      IF SY-SUBRC = 0.
+        <REP>-MESSAGE_TEXT = LS_LOG-DECISION_COMMENTS.
       ENDIF.
     ENDLOOP.
 
   ENDIF.
 
   "=== Merge decision comments into message ===
-  LOOP AT gt_report ASSIGNING FIELD-SYMBOL(<m>).
+  LOOP AT GT_REPORT ASSIGNING FIELD-SYMBOL(<M>).
 
-    READ TABLE lt_decision INTO DATA(ls_dec)
-         WITH KEY req_id = <m>-req_id.
+    READ TABLE LT_DECISION INTO DATA(LS_DEC)
+         WITH KEY REQ_ID = <M>-REQ_ID.
 
-    IF sy-subrc = 0 AND ls_dec-decision_comments IS NOT INITIAL.
+    IF SY-SUBRC = 0 AND LS_DEC-DECISION_COMMENTS IS NOT INITIAL.
 
-      IF <m>-message_text IS INITIAL.
-        <m>-message_text = ls_dec-decision_comments.
+      IF <M>-MESSAGE_TEXT IS INITIAL.
+        <M>-MESSAGE_TEXT = LS_DEC-DECISION_COMMENTS.
       ELSE.
-        CONCATENATE <m>-message_text
+        CONCATENATE <M>-MESSAGE_TEXT
                     ` | Note: `
-                    ls_dec-decision_comments
-               INTO <m>-message_text.
+                    LS_DEC-DECISION_COMMENTS
+               INTO <M>-MESSAGE_TEXT.
       ENDIF.
 
     ENDIF.
 
     "=== Filter by keyword in message ===
-    IF gv_filt_keyword IS NOT INITIAL
-       AND <m>-message_text NS gv_filt_keyword.
-      DELETE gt_report INDEX sy-tabix.
+    IF GV_FILT_KEYWORD IS NOT INITIAL
+       AND <M>-MESSAGE_TEXT NS GV_FILT_KEYWORD.
+      DELETE GT_REPORT INDEX SY-TABIX.
       CONTINUE.
     ENDIF.
 
   ENDLOOP.
 
-  IF go_alv_0400 IS BOUND.
-    go_alv_0400->refresh_table_display( ).
+  SORT GT_REPORT BY REQ_ID DESCENDING.
+
+  IF GO_ALV_0400 IS BOUND.
+    GO_ALV_0400->REFRESH_TABLE_DISPLAY( ).
   ENDIF.
 
-  MESSAGE |Report loaded successfully ({ lines( gt_report ) } rows).| TYPE 'S'.
+  MESSAGE S052(ZCRP_MSG).
 
 ENDFORM.
 *&---------------------------------------------------------------------*
 *& Form APPLY_FILTER_0401 (FINAL)
 *&---------------------------------------------------------------------*
-FORM apply_filter_0401.
+FORM APPLY_FILTER_0401.
 
-  DATA: lt_hdr   TYPE TABLE OF zcust_bp_req_hdr,
-        ls_where TYPE string,
-        lv_and   TYPE string.
+  DATA: LT_HDR   TYPE TABLE OF ZCUST_BP_REQ_HDR,
+        LS_WHERE TYPE STRING,
+        LV_AND   TYPE STRING.
 
-  lv_and = ` AND `.
+  LV_AND = ` AND `.
 
   "===============================================================
   " BUILD WHERE CONDITION
   "===============================================================
-  IF gv_flt_reqid IS NOT INITIAL.
-    ls_where = ls_where && lv_and &&
-               | req_id = '{ gv_flt_reqid }' |.
+  IF GV_FLT_REQID IS NOT INITIAL.
+    LS_WHERE = LS_WHERE && LV_AND &&
+               | req_id = '{ GV_FLT_REQID }' |.
   ENDIF.
 
-  IF gv_flt_reqtype IS NOT INITIAL.
-    ls_where = ls_where && lv_and &&
-               | req_type = '{ gv_flt_reqtype }' |.
+  IF GV_FLT_REQTYPE IS NOT INITIAL.
+    LS_WHERE = LS_WHERE && LV_AND &&
+               | req_type = '{ GV_FLT_REQTYPE }' |.
   ENDIF.
 
-  IF gv_flt_status IS NOT INITIAL AND gv_flt_status <> 'ALL'.
-    ls_where = ls_where && lv_and &&
-               | status = '{ gv_flt_status }' |.
+  IF GV_FLT_STATUS IS NOT INITIAL AND GV_FLT_STATUS <> 'ALL'.
+    LS_WHERE = LS_WHERE && LV_AND &&
+               | status = '{ GV_FLT_STATUS }' |.
   ENDIF.
 
-  IF gv_flt_created_by IS NOT INITIAL.
-    ls_where = ls_where && lv_and &&
-               | created_by = '{ gv_flt_created_by }' |.
+  IF GV_FLT_CREATED_BY IS NOT INITIAL.
+    LS_WHERE = LS_WHERE && LV_AND &&
+               | created_by = '{ GV_FLT_CREATED_BY }' |.
   ENDIF.
 
-  IF gv_flt_bp IS NOT INITIAL.
-    ls_where = ls_where && lv_and &&
-               | bp_number = '{ gv_flt_bp }' |.
+  IF GV_FLT_BP IS NOT INITIAL.
+    LS_WHERE = LS_WHERE && LV_AND &&
+               | bp_number = '{ GV_FLT_BP }' |.
   ENDIF.
 
-  IF gv_flt_date_from IS NOT INITIAL.
-    ls_where = ls_where && lv_and &&
-               | submitted_on >= '{ gv_flt_date_from }' |.
+  IF GV_FLT_DATE_FROM IS NOT INITIAL.
+    LS_WHERE = LS_WHERE && LV_AND &&
+               | submitted_on >= '{ GV_FLT_DATE_FROM }' |.
   ENDIF.
 
-  IF gv_flt_date_to IS NOT INITIAL.
-    ls_where = ls_where && lv_and &&
-               | submitted_on <= '{ gv_flt_date_to }' |.
+  IF GV_FLT_DATE_TO IS NOT INITIAL.
+    LS_WHERE = LS_WHERE && LV_AND &&
+               | submitted_on <= '{ GV_FLT_DATE_TO }' |.
   ENDIF.
 
   "Xóa AND đầu tiên nếu có
-  IF ls_where CS lv_and.
-    SHIFT ls_where BY 5 PLACES.
+  IF LS_WHERE CS LV_AND.
+    SHIFT LS_WHERE BY 5 PLACES.
   ENDIF.
 
   "===============================================================
   " SELECT DATA
   "===============================================================
-  IF ls_where IS INITIAL.
+  IF LS_WHERE IS INITIAL.
     SELECT *
-      FROM zcust_bp_req_hdr
-      ORDER BY created_at DESCENDING
-      INTO TABLE @lt_hdr.
+      FROM ZCUST_BP_REQ_HDR
+      ORDER BY CREATED_AT DESCENDING
+      INTO TABLE @LT_HDR.
   ELSE.
     SELECT *
-      FROM zcust_bp_req_hdr
-      WHERE (ls_where)
-      ORDER BY created_at DESCENDING
-      INTO TABLE @lt_hdr.
+      FROM ZCUST_BP_REQ_HDR
+      WHERE (LS_WHERE)
+      ORDER BY CREATED_AT DESCENDING
+      INTO TABLE @LT_HDR.
   ENDIF.
 
   "===============================================================
   " MAP SANG GT_MON_0401 (OUTTAB CHO ALV GRID)
   "===============================================================
-  CLEAR gt_mon_0401.
+  CLEAR GT_MON_0401.
 
-  LOOP AT lt_hdr ASSIGNING FIELD-SYMBOL(<hdr>).
+  LOOP AT LT_HDR ASSIGNING FIELD-SYMBOL(<HDR>).
 
-    CLEAR gs_mon_0401.
+    CLEAR GS_MON_0401.
 
-    gs_mon_0401-req_id            = <hdr>-req_id.
-    gs_mon_0401-req_type          = <hdr>-req_type.
-    gs_mon_0401-status            = <hdr>-status.
-    gs_mon_0401-created_by        = <hdr>-created_by.
-    gs_mon_0401-submitted_on      = <hdr>-submitted_on.
-    gs_mon_0401-bp_number         = <hdr>-bp_number.
-    gs_mon_0401-decision_comments = <hdr>-decision_comments.
+    GS_MON_0401-REQ_ID            = <HDR>-REQ_ID.
+    GS_MON_0401-REQ_TYPE          = <HDR>-REQ_TYPE.
+    GS_MON_0401-STATUS            = <HDR>-STATUS.
+    GS_MON_0401-CREATED_BY        = <HDR>-CREATED_BY.
+    GS_MON_0401-SUBMITTED_ON      = <HDR>-SUBMITTED_ON.
+    GS_MON_0401-BP_NUMBER         = <HDR>-BP_NUMBER.
+    GS_MON_0401-DECISION_COMMENTS = <HDR>-DECISION_COMMENTS.
 
     "=== ICON MAPPING ===
-    CASE <hdr>-status.
+    CASE <HDR>-STATUS.
       WHEN 'READY'.
-        gs_mon_0401-icon = icon_led_yellow.
+        GS_MON_0401-ICON = ICON_LED_YELLOW.
       WHEN 'SUBMITTED'.
-        gs_mon_0401-icon = icon_led_yellow.
+        GS_MON_0401-ICON = ICON_LED_YELLOW.
       WHEN 'APPROVED' OR 'POSTED'.
-        gs_mon_0401-icon = icon_led_green.
+        GS_MON_0401-ICON = ICON_LED_GREEN.
       WHEN 'REJECTED' OR 'ERROR' OR 'FAILED'.
-        gs_mon_0401-icon = icon_led_red.
+        GS_MON_0401-ICON = ICON_LED_RED.
       WHEN OTHERS.
-        gs_mon_0401-icon = icon_led_inactive.
+        GS_MON_0401-ICON = ICON_LED_INACTIVE.
     ENDCASE.
 
-    APPEND gs_mon_0401 TO gt_mon_0401.
+    APPEND GS_MON_0401 TO GT_MON_0401.
 
   ENDLOOP.
 
-  MESSAGE |Filtered: { lines( gt_mon_0401 ) } records.| TYPE 'S'.
+  SORT GT_MON_0401 BY REQ_ID DESCENDING.
+
+  MESSAGE |Filtered: { LINES( GT_MON_0401 ) } records.| TYPE 'S'.
 
 ENDFORM.
 *&---------------------------------------------------------------------*
 *& Form HANDLE_VIEWMODE_0400
 *&---------------------------------------------------------------------*
-FORM handle_viewmode_0400 .
+FORM HANDLE_VIEWMODE_0400 .
 
-  DATA lv_ans TYPE c.
+  DATA LV_ANS TYPE C.
 
   CALL FUNCTION 'POPUP_TO_CONFIRM'
     EXPORTING
-      titlebar        = 'Select View Mode'
-      text_question   = 'Choose view mode:'
-      text_button_1   = 'Admin'
-      icon_button_1   = 'ICON_DISPLAY'
-      text_button_2   = 'User'
-      icon_button_2   = 'ICON_USER'
+      TITLEBAR      = 'Select View Mode'
+      TEXT_QUESTION = 'Choose view mode:'
+      TEXT_BUTTON_1 = 'Admin'
+      ICON_BUTTON_1 = 'ICON_DISPLAY'
+      TEXT_BUTTON_2 = 'User'
+      ICON_BUTTON_2 = 'ICON_USER'
     IMPORTING
-      answer          = lv_ans.
+      ANSWER        = LV_ANS.
 
-  CASE lv_ans.
+  CASE LV_ANS.
     WHEN '1'.
-      gv_view_mode = 'A'.
+      GV_VIEW_MODE = 'A'.
       MESSAGE 'Switched to ADMIN view mode.' TYPE 'S'.
 
     WHEN '2'.
-      gv_view_mode = 'U'.
+      GV_VIEW_MODE = 'U'.
       MESSAGE 'Switched to USER view mode.' TYPE 'S'.
 
     WHEN OTHERS.
@@ -2853,44 +3709,35 @@ FORM handle_viewmode_0400 .
   ENDCASE.
 
   "Reset filter
-  CLEAR: gv_filt_status, gv_filt_date_low, gv_filt_date_high.
+  CLEAR: GV_FILT_STATUS, GV_FILT_DATE_LOW, GV_FILT_DATE_HIGH.
 
 ENDFORM.
 *&---------------------------------------------------------------------*
 *& Form filter_popup_0400
 *&---------------------------------------------------------------------*
-*&---------------------------------------------------------------------*
-*& Form FILTER_POPUP_0400 (FINAL VERSION)
-*&---------------------------------------------------------------------*
-*---------------------------------------------------------------------*
-* FORM FILTER_POPUP_0400  (FINAL VERSION – USING TABLE ZCRP_FILTER)
-*---------------------------------------------------------------------*
-*&---------------------------------------------------------------------*
-*& Form FILTER_POPUP_0400 (FINAL VERSION)
-*&---------------------------------------------------------------------*
-FORM filter_popup_0400.
+FORM FILTER_POPUP_0400.
 
-  DATA: lt_fields TYPE TABLE OF sval,
-        ls_field  TYPE sval,
-        lv_rc     TYPE c.
+  DATA: LT_FIELDS TYPE TABLE OF SVAL,
+        LS_FIELD  TYPE SVAL,
+        LV_RC     TYPE C.
 
-  CLEAR lt_fields.
+  CLEAR LT_FIELDS.
 
   "===========================================================
   " 1. REQ_ID - dynamic search help theo view mode
   "===========================================================
-  CLEAR ls_field.
+  CLEAR LS_FIELD.
 
-  IF gv_view_mode = 'A'.
-    ls_field-tabname   = 'ZCUST_BP_STG_GEN'.
+  IF GV_VIEW_MODE = 'A'.
+    LS_FIELD-TABNAME   = 'ZCUST_BP_STG_GEN'.
   ELSE.
-    ls_field-tabname   = 'ZCUST_BP_REQ_HDR'.
+    LS_FIELD-TABNAME   = 'ZCUST_BP_REQ_HDR'.
   ENDIF.
 
-  ls_field-fieldname = 'REQ_ID'.
-  ls_field-field_obl = space.
-  ls_field-value     = gv_flt_reqid.
-  APPEND ls_field TO lt_fields.
+  LS_FIELD-FIELDNAME = 'REQ_ID'.
+  LS_FIELD-FIELD_OBL = SPACE.
+  LS_FIELD-VALUE     = GV_FLT_REQID.
+  APPEND LS_FIELD TO LT_FIELDS.
 
 
   "===========================================================
@@ -2898,29 +3745,29 @@ FORM filter_popup_0400.
   "   ADMIN: 6 loại
   "   USER : 3 loại (APPROVED / REJECTED / REWORK)
   "===========================================================
-  CLEAR ls_field.
+  CLEAR LS_FIELD.
 
-  IF gv_view_mode = 'A'.
-    ls_field-tabname   = 'ZCUST_BP_STG_GEN'.   "domain đủ 6 status
+  IF GV_VIEW_MODE = 'A'.
+    LS_FIELD-TABNAME   = 'ZCUST_BP_STG_GEN'.   "domain đủ 6 status
   ELSE.
-    ls_field-tabname   = 'ZCUST_BP_REQ_HDR'.   "domain có 3 status
+    LS_FIELD-TABNAME   = 'ZCUST_BP_REQ_HDR'.   "domain có 3 status
   ENDIF.
 
-  ls_field-fieldname = 'STATUS'.
-  ls_field-value     = gv_flt_status.
-  APPEND ls_field TO lt_fields.
+  LS_FIELD-FIELDNAME = 'STATUS'.
+  LS_FIELD-VALUE     = GV_FLT_STATUS.
+  APPEND LS_FIELD TO LT_FIELDS.
 
 
   "===========================================================
   " 3. CREATED_BY - chỉ admin dùng
   "===========================================================
-  IF gv_view_mode = 'A'.
+  IF GV_VIEW_MODE = 'A'.
 
-    CLEAR ls_field.
-    ls_field-tabname   = 'USR02'.  "bảng user SAP
-    ls_field-fieldname = 'BNAME'.  "username
-    ls_field-value     = gv_flt_created_by.
-    APPEND ls_field TO lt_fields.
+    CLEAR LS_FIELD.
+    LS_FIELD-TABNAME   = 'USR02'.  "bảng user SAP
+    LS_FIELD-FIELDNAME = 'BNAME'.  "username
+    LS_FIELD-VALUE     = GV_FLT_CREATED_BY.
+    APPEND LS_FIELD TO LT_FIELDS.
 
   ENDIF.
 
@@ -2930,14 +3777,14 @@ FORM filter_popup_0400.
   "===========================================================
   CALL FUNCTION 'POPUP_GET_VALUES'
     EXPORTING
-      popup_title = 'Filter Report Data'
+      POPUP_TITLE = 'Filter Report Data'
     IMPORTING
-      returncode  = lv_rc
+      RETURNCODE  = LV_RC
     TABLES
-      fields      = lt_fields.
+      FIELDS      = LT_FIELDS.
 
   "Nếu user bấm Cancel
-  IF lv_rc = 'A'.
+  IF LV_RC = 'A'.
     RETURN.
   ENDIF.
 
@@ -2945,54 +3792,341 @@ FORM filter_popup_0400.
   "===========================================================
   " Đọc kết quả
   "===========================================================
-  DATA idx TYPE sy-tabix.
+  DATA IDX TYPE SY-TABIX.
 
-  idx = 1.
-  READ TABLE lt_fields INDEX idx INTO ls_field.
-  gv_flt_reqid = ls_field-value.
+  IDX = 1.
+  READ TABLE LT_FIELDS INDEX IDX INTO LS_FIELD.
+  GV_FLT_REQID = LS_FIELD-VALUE.
 
-  idx = idx + 1.
-  READ TABLE lt_fields INDEX idx INTO ls_field.
-  gv_flt_status = ls_field-value.
+  IDX = IDX + 1.
+  READ TABLE LT_FIELDS INDEX IDX INTO LS_FIELD.
+  GV_FLT_STATUS = LS_FIELD-VALUE.
 
-  IF gv_view_mode = 'A'.
-    idx = idx + 1.
-    READ TABLE lt_fields INDEX idx INTO ls_field.
-    gv_flt_created_by = ls_field-value.
+  IF GV_VIEW_MODE = 'A'.
+    IDX = IDX + 1.
+    READ TABLE LT_FIELDS INDEX IDX INTO LS_FIELD.
+    GV_FLT_CREATED_BY = LS_FIELD-VALUE.
   ENDIF.
 
 ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form validate_filter_status
+*&---------------------------------------------------------------------*
+FORM VALIDATE_FILTER_STATUS.
 
-FORM validate_filter_status.
+  IF GV_VIEW_MODE = 'U'.
 
-  IF gv_view_mode = 'U'.
-
-    IF gv_flt_status = 'READY'
-    OR gv_flt_status = 'ERROR'
-    OR gv_flt_status = 'SUBMITTED'.
+    IF GV_FLT_STATUS = 'READY'
+    OR GV_FLT_STATUS = 'ERROR'
+    OR GV_FLT_STATUS = 'SUBMITTED'.
       MESSAGE 'Status not allowed in User View.' TYPE 'E'.
     ENDIF.
 
   ENDIF.
 
 ENDFORM.
-
 *&---------------------------------------------------------------------*
 *& Form clear_filter_0400
 *&---------------------------------------------------------------------*
-FORM clear_filter_0400.
+FORM CLEAR_FILTER_0400.
 
-  CLEAR: gv_filt_status,
-         gv_filt_date_low,
-         gv_filt_date_high,
-         gv_flt_reqid.
+  CLEAR: GV_FILT_STATUS,
+         GV_FILT_DATE_LOW,
+         GV_FILT_DATE_HIGH,
+         GV_FLT_REQID.
 
-  gv_view_mode = 'U'.  " Always to user mode
+  GV_VIEW_MODE = 'U'.  " Always to user mode
 
-  PERFORM refresh_alv_data_0400.
-  PERFORM show_alv_report_0400.
-  PERFORM create_chart_area_0400.
+  PERFORM REFRESH_ALV_DATA_0400.
+  PERFORM SHOW_ALV_REPORT_0400.
+  PERFORM CREATE_CHART_AREA_0400.
 
   MESSAGE 'Filter cleared. Switched to User View' TYPE 'S'.
 
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form RESUBMIT_REQUEST
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM RESUBMIT_REQUEST .
+  DATA: LV_APPROVER TYPE SYUNAME.
+  "==== GENERAL ====
+  PERFORM COMPARE_AND_LOG USING
+          'ZCUST_BP_STG_GEN'
+          GS_GEN-REQ_ID
+          GS_GEN_OLD
+          GS_GEN.
+
+  CASE GS_GEN-BP_TYPE.
+    WHEN '1'.
+      GS_GEN-FIRST_NAME = GV_NAME1.
+      GS_GEN-LAST_NAME  = GV_NAME2.
+    WHEN OTHERS.
+      GS_GEN-NAME1 = GV_NAME1.
+      GS_GEN-NAME2 = GV_NAME2.
+  ENDCASE.
+
+  IF GS_GEN <> GS_GEN_OLD.
+    GS_GEN-CHANGED_BY = SY-UNAME.
+    GS_GEN-CHANGED_AT = SY-DATUM.
+  ENDIF.
+
+  UPDATE ZCUST_BP_STG_GEN FROM GS_GEN.
+
+
+  "==== FI ====
+  PERFORM COMPARE_AND_LOG USING
+          'ZCUST_BP_STG_FI'
+          GS_FI-REQ_ID
+          GS_FI_OLD
+          GS_FI.
+
+  IF GS_FI <> GS_FI_OLD.
+    GS_FI-CHANGED_BY = SY-UNAME.
+    GS_FI-CHANGED_AT = SY-DATUM.
+  ENDIF.
+
+  UPDATE ZCUST_BP_STG_FI FROM GS_FI.
+
+
+  "==== SA ====
+  PERFORM COMPARE_AND_LOG USING
+          'ZCUST_BP_STG_SA'
+          GS_SA-REQ_ID
+          GS_SA_OLD
+          GS_SA.
+
+  IF GS_SA <> GS_SA_OLD.
+    GS_SA-CHANGED_BY = SY-UNAME.
+    GS_SA-CHANGED_AT = SY-DATUM.
+  ENDIF.
+
+  UPDATE ZCUST_BP_STG_SA FROM GS_SA.
+
+
+  "==== CREDIT ====
+  PERFORM COMPARE_AND_LOG USING
+          'ZCUST_BP_STG_CR'
+          GS_CR-REQ_ID
+          GS_CR_OLD
+          GS_CR.
+
+  IF GS_CR <> GS_CR_OLD.
+    GS_CR-CHANGED_BY = SY-UNAME.
+    GS_CR-CHANGED_AT = SY-DATUM.
+  ENDIF.
+
+  UPDATE ZCUST_BP_STG_CR FROM GS_CR.
+
+
+  "==== TAX ====
+*DATA: LS_TAX TYPE ZCUST_BP_STG_TAX.
+  LOOP AT GT_OUTPUT_TAX ASSIGNING FIELD-SYMBOL(<NEW_TAX>).
+
+    READ TABLE GT_TAX_OLD ASSIGNING FIELD-SYMBOL(<OLD_TAX>)
+        WITH KEY REQ_ID = <NEW_TAX>-REQ_ID
+                 ALAND = <NEW_TAX>-ALAND
+                 TATYP = <NEW_TAX>-TATYP.
+
+    IF SY-SUBRC = 0.
+      PERFORM COMPARE_AND_LOG USING
+            'ZCUST_BP_STG_TAX'
+            GS_TAX-REQ_ID
+            <OLD_TAX>
+            <NEW_TAX>.
+
+      IF <NEW_TAX>-TAXKD <> <OLD_TAX>-TAXKD.
+        <NEW_TAX>-CHANGED_BY = SY-UNAME.
+        <NEW_TAX>-CHANGED_AT = SY-DATUM.
+      ENDIF.
+
+      MOVE-CORRESPONDING <NEW_TAX> TO <OLD_TAX>.
+
+      UPDATE ZCUST_BP_STG_TAX FROM <OLD_TAX>.
+    ENDIF.
+
+  ENDLOOP.
+
+
+  "==== HEADER ====
+  GS_REQ_HDR-STATUS = 'RESUBMIT'.
+  GS_REQ_HDR-REQUESTER = SY-UNAME.
+  GS_REQ_HDR-SUBMITTED_ON = SY-DATUM.
+  GS_REQ_HDR-LAST_ACTION = 'RESUBMIT'.
+
+  PERFORM COMPARE_AND_LOG USING
+          'ZCUST_BP_REQ_HDR'
+          GS_REQ_HDR-REQ_ID
+          GS_REQ_HDR
+          GS_REQ_HDR.
+
+  IF GS_REQ_HDR <> GS_REQ_HDR_OLD.
+*    CLEAR: GS_REQ_HDR-DECISION_COMMENTS,
+*           GS_REQ_HDR-DECIDED_BY,
+*           GS_REQ_HDR-DECIDED_ON.
+    GS_REQ_HDR-CREATED_BY = SY-UNAME.
+    GS_REQ_HDR-CREATED_AT = SY-DATUM.
+  ENDIF.
+  UPDATE ZCUST_BP_REQ_HDR FROM GS_REQ_HDR.
+
+  TRY.
+      ZCL_CRP_WF_LEAD_OBJ=>RAISE_EVENT_CREATED(
+        EXPORTING
+          IV_REQUEST_ID = GS_REQ_HDR-REQ_ID
+          IV_APPROVER   = LV_APPROVER
+        IMPORTING
+          ES_RETURN     = DATA(LS_RETURN)
+      ).
+
+      IF LS_RETURN-TYPE = 'E' OR LS_RETURN-TYPE = 'A'.
+        MESSAGE E026(ZCRP_MSG) WITH LS_RETURN-MESSAGE.
+      ELSE.
+        COMMIT WORK.
+        GD_SCREEN_MODE = GC_MODE_DISPLAY.
+*        CALL FUNCTION 'DEQUEUE_EZCUST_BP_REQ_HD'
+*         EXPORTING
+*           MANDT                       = SY-MANDT
+*           REQ_ID                      = GS_REQ_HDR-REQ_ID
+*           X_REQ_ID                    = ABAP_ON.
+
+        MESSAGE S025(ZCRP_MSG) WITH GS_REQ_HDR-REQ_ID.
+      ENDIF.
+    CATCH CX_STATIC_CHECK CX_SY_DYN_CALL_ILLEGAL_METHOD.
+      MESSAGE 'Lỗi nghiêm trọng: Class hoặc Method `zz_cust_workflow_crp=>raise_event_created` không tìm thấy.' TYPE 'E'.
+      ROLLBACK WORK.
+  ENDTRY.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form compare_and_log
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM COMPARE_AND_LOG  USING  P_TABNAME
+                              P_REQID
+                              P_OLD_DATA
+                              P_NEW_DATA.
+
+  DATA: LO_STRUC TYPE REF TO CL_ABAP_STRUCTDESCR,
+        LT_COMP  TYPE ABAP_COMPDESCR_TAB,
+        LS_COMP  TYPE ABAP_COMPDESCR,
+        LV_OLD   TYPE STRING,
+        LV_NEW   TYPE STRING.
+
+  LO_STRUC ?= CL_ABAP_TYPEDESCR=>DESCRIBE_BY_DATA( P_OLD_DATA ).
+  LT_COMP = LO_STRUC->COMPONENTS.
+
+  LOOP AT LT_COMP INTO LS_COMP.
+
+    ASSIGN COMPONENT LS_COMP-NAME OF STRUCTURE P_OLD_DATA TO FIELD-SYMBOL(<OLD>).
+    ASSIGN COMPONENT LS_COMP-NAME OF STRUCTURE P_NEW_DATA TO FIELD-SYMBOL(<NEW>).
+
+    IF <OLD> IS ASSIGNED AND <NEW> IS ASSIGNED.
+
+      LV_OLD = <OLD>.
+      LV_NEW = <NEW>.
+
+      IF LV_OLD <> LV_NEW.
+        PERFORM SAVE_LOG USING
+                  P_REQID
+                  P_TABNAME
+                  LS_COMP-NAME
+                  LV_OLD
+                  LV_NEW.
+      ENDIF.
+
+    ENDIF.
+
+  ENDLOOP.
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form save_log
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM SAVE_LOG  USING    P_REQID
+                        P_TABNAME
+                        P_fieldname
+                        P_OLD
+                        P_NEW.
+
+  DATA LV_SEQNO TYPE ZEFA25_SEQ_NO.
+  PERFORM GET_NEXT_SEQNO USING P_REQID CHANGING LV_SEQNO.
+
+  DATA LS_LOG TYPE ZCUST_BP_CHA_LOG.
+
+  LS_LOG-MANDT       = SY-MANDT.
+  LS_LOG-REQ_ID      = P_REQID.
+  LS_LOG-SEQNO       = LV_SEQNO.
+  LS_LOG-CHANGE_DATE = SY-DATUM.
+  LS_LOG-CHANGE_TIME = SY-UZEIT.
+  LS_LOG-CHANGED_BY  = SY-UNAME.
+  LS_LOG-ACTION      = 'RESUBMIT'.
+  LS_LOG-TABNAME     = P_TABNAME.
+  LS_LOG-FIELDNAME   = P_FIELDNAME.
+  LS_LOG-OLD_VALUE   = P_OLD.
+  LS_LOG-NEW_VALUE   = P_NEW.
+  LS_LOG-PROGNAME    = SY-REPID.
+
+  INSERT ZCUST_BP_CHA_LOG FROM LS_LOG.
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form get_next_seqno
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM GET_NEXT_SEQNO  USING    P_REQID TYPE ZEFA25_REQ_ID
+                     CHANGING P_SEQNO TYPE ZEFA25_SEQ_NO.
+
+  SELECT MAX( SEQNO )
+   INTO P_SEQNO
+   FROM ZCUST_BP_CHA_LOG
+  WHERE REQ_ID = P_REQID.
+
+  IF SY-SUBRC <> 0.
+    P_SEQNO = 0.
+  ENDIF.
+
+  P_SEQNO = P_SEQNO + 1.
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form CREDIT_CHECK_SIMU
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+FORM CREDIT_CHECK_SIMU .
+  DATA: L_DUMMY,
+        L_SEGMENT_CURRENCY TYPE UKM_SGM_CURRENCY.
+
+  CHECK GS_REQ_HDR-BP_NUMBER   IS NOT INITIAL AND
+        GS_CR-SEGMENT          IS NOT INITIAL.
+
+  IF GS_CR-CHECK_RULE IS INITIAL.
+    MESSAGE E020(ZCRP_MSG) WITH GS_REQ_HDR-BP_NUMBER INTO L_DUMMY.
+    CALL FUNCTION 'BUS_MESSAGE_STORE'
+      EXPORTING
+        ARBGB = SY-MSGID
+        MSGTY = SY-MSGTY
+        TXTNR = SY-MSGNO
+        MSGV1 = SY-MSGV1
+        MSGV2 = SY-MSGV2
+        MSGV3 = SY-MSGV3
+        MSGV4 = SY-MSGV4.
+    EXIT.
+  ENDIF.
+
+  CALL FUNCTION 'UKM_CREDIT_CHECK_SIMU'
+    EXPORTING
+      I_PARTNER    = GS_REQ_HDR-BP_NUMBER
+      I_SEGMENT    = GS_CR-SEGMENT
+      I_LIMIT_RULE = GS_CR-CHECK_RULE
+*     I_CHECK_RULE =
+*     I_AMOUNT     =
+      I_CURRENCY   = L_SEGMENT_CURRENCY.
+*   I_NO_DIALOG          =
+* IMPORTING
+*   E_CHECK_RESULT       =
 ENDFORM.

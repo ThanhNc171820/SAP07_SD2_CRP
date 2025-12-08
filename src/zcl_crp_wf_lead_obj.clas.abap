@@ -28,7 +28,7 @@ public section.
   class-methods RAISE_EVENT_CREATED
     importing
       !IV_REQUEST_ID type ZZEL_REQ_ID
-      !IV_APPROVER type SYUNAME
+      !IV_APPROVER type SYUNAME optional
     exporting
       !ES_RETURN type BAPIRET2 .
 protected section.
@@ -77,8 +77,9 @@ METHOD bi_persistent~find_by_lpor.
   lo_instance->ms_header = ls_header.
 
   SELECT SINGLE * FROM zcust_bp_stg_gen INTO lo_instance->ms_general WHERE req_id = lv_req_id.
-  SELECT * FROM zcust_bp_stg_fi INTO TABLE lo_instance->mt_fi WHERE req_id = lv_req_id.
-  SELECT * FROM zcust_bp_stg_sa INTO TABLE lo_instance->mt_sa WHERE req_id = lv_req_id.
+  SELECT  * FROM zcust_bp_stg_fi INTO TABLE lo_instance->mt_fi WHERE req_id = lv_req_id.
+  SELECT  * FROM zcust_bp_stg_sa INTO TABLE lo_instance->mt_sa WHERE req_id = lv_req_id.
+
 
 *  lo_instance->requester = lo_instance->ms_header-requester.
 *

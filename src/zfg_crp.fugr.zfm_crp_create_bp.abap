@@ -217,6 +217,7 @@ FUNCTION zfm_crp_create_bp.
       data-inco1 = <fs_sa>-inco1
       data-inco2_l = <fs_sa>-inco2_l
       data-vsbed = <fs_sa>-vsbed
+      data-zterm = <fs_sa>-zterm
       data-kzazu = 'X'
       datax-waers = abap_true
       datax-kalks = abap_true
@@ -225,6 +226,7 @@ FUNCTION zfm_crp_create_bp.
       datax-inco2_l = abap_true
       datax-vsbed = abap_true
       datax-kzazu = abap_true
+      datax-zterm = abap_true
     ).
 
     APPEND ls_sales TO ls_data-customer-sales_data-sales.
@@ -382,18 +384,18 @@ FUNCTION zfm_crp_create_bp.
     EXPORTING
       wait = abap_true.
 
-  " Retrieve created BP number from memory
-  IMPORT lv_partner TO lv_partner FROM MEMORY ID 'BUP_MEMORY_PARTNER'.
+  "" Retrieve created BP number from memory
+ IMPORT lv_partner TO lv_partner FROM MEMORY ID 'BUP_MEMORY_PARTNER'.
 
-  IF lv_partner IS INITIAL.
-    " If memory import fails, try to get from return messages
-    LOOP AT lt_bapiretm INTO DATA(ls_ret_search).
-      READ TABLE ls_ret_search-object_msg INTO DATA(ls_msg_search) WITH KEY type = 'S'.
-      IF sy-subrc = 0.
-        " Try to extract BP number from success message
-        FIND REGEX '\d{10}' IN ls_msg_search-message MATCH OFFSET DATA(lv_offset) MATCH LENGTH DATA(lv_length).
+ IF lv_partner IS INITIAL.
+   " If memory import fails, try to get from return messages
+   LOOP AT lt_bapiretm INTO DATA(ls_ret_search).
+    READ TABLE ls_ret_search-object_msg INTO DATA(ls_msg_search) WITH KEY type = 'S'.
+     IF sy-subrc = 0.
+      " Try to extract BP number from success message
+               FIND REGEX '\d{10}' IN ls_msg_search-message MATCH OFFSET DATA(lv_offset) MATCH LENGTH DATA(lv_length).
         IF sy-subrc = 0.
-          lv_partner = ls_msg_search-message+lv_offset(lv_length).
+         lv_partner = ls_msg_search-message+lv_offset(lv_length).
           EXIT.
         ENDIF.
       ENDIF.
@@ -475,9 +477,6 @@ FUNCTION zfm_crp_create_bp.
 
       lo_account->get_bp_cms_sgm( IMPORTING es_bp_cms_sgm = ls_sgm ).
 
-      " Convert credit limit: VND currency needs division by 100
-      " DB stores: 20000000000.00 (with 2 decimals)
-      " BP expects: 200000000.00 (will display as 20.000.000.000 VND)
       lv_credit_limit = ls_credit-limit / 100.
 
       ls_sgm-credit_limit = lv_credit_limit.

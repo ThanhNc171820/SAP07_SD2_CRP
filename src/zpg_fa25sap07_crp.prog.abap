@@ -5,8 +5,6 @@
 *&---------------------------------------------------------------------*
 REPORT ZPG_FA25SAP07_CRP.
 
-INCLUDE gfw_dc_pres.
-
 INCLUDE ZPG_FA25SAP07_CRP_TOP.  " Global data
 INCLUDE ZPG_FA25SAP07_CRP_C01.  " Class
 INCLUDE ZPG_FA25SAP07_CRP_F01.  " Subroutine
