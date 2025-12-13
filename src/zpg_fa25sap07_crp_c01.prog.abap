@@ -1125,6 +1125,25 @@ FORM NORM_HDR USING    IV_TEXT TYPE STRING
   REPLACE ALL OCCURRENCES OF REGEX '[^A-Z0-9]' IN cv_norm WITH ''.
 
 ENDFORM.
+*---------------------------------------------------------------------*
+* FORM MAP_GEN_TITLE_TEXT_TO_CODE
+*---------------------------------------------------------------------*
+FORM map_gen_title_text_to_code
+  CHANGING cv_title TYPE zcust_bp_stg_gen-title.
+
+  CASE cv_title.
+    WHEN 'Ms.'.
+      cv_title = '0001'.
+    WHEN 'Mr.'.
+      cv_title = '0002'.
+    WHEN 'Company'.
+      cv_title = '0003'.
+    WHEN 'Mr. and Mrs.'.
+      cv_title = '0004'.
+    WHEN OTHERS.
+  ENDCASE.
+
+ENDFORM.
 *&---------------------------------------------------------------------*
 *& Form highlight_error_cells
 *&---------------------------------------------------------------------*
@@ -2543,6 +2562,10 @@ ENDIF.
 
 
   IF GS_GEN-COUNTRY IS NOT INITIAL.
+    SELECT SINGLE TIME_ZONE
+      FROM ADRC
+      INTO GS_GEN-TIME_ZONE
+      WHERE COUNTRY = GS_GEN-COUNTRY.
     SELECT SINGLE LANDX
       FROM T005T
       INTO @GV_CTRY_NAME
@@ -2586,6 +2609,20 @@ ENDIF.
     INTO @GV_CHECK_RULE
     WHERE CHECK_RULE = @GS_CR-CHECK_RULE
       AND LANGU = @SY-LANGU.
+
+  IF GS_CR-SCORE IS NOT INITIAL.
+    IF GS_CR-SCORE > 100 OR GS_CR-SCORE < 0.
+      SET CURSOR FIELD 'GS_CR-SCORE'.
+      MESSAGE E074(ZCRP_MSG).
+    ENDIF.
+  ENDIF.
+
+  IF GS_CR-VALID_TO IS NOT INITIAL.
+    IF GS_CR-VALID_TO <= SY-DATUM.
+      SET CURSOR FIELD 'GS_CR-VALID_TO'.
+      MESSAGE E075(ZCRP_MSG).
+    ENDIF.
+  ENDIF.
 ENDFORM.
 *&---------------------------------------------------------------------*
 *& Form F4_TIMEZONE
@@ -2770,39 +2807,54 @@ FORM F4_DIVISION_HEADER .
 
   perform f4_division using field_vkorg field_vtweg field_spart.
 ENDFORM.
-
 *&---------------------------------------------------------------------*
-*& Form build_fcat_0400
+*& Form BUILD_FCAT_0400
 *&---------------------------------------------------------------------*
 FORM build_fcat_0400 CHANGING ct_fcat TYPE lvc_t_fcat.
 
-  DEFINE adds.
-    APPEND VALUE lvc_s_fcat( fieldname = &1 coltext = &2 ) TO ct_fcat.
-  END-OF-DEFINITION.
-
   CLEAR ct_fcat.
 
-  adds 'REQ_ID'       'REQ ID'.
-  adds 'STATUS'       'Status'.
-  adds 'CREATED_BY'   'Created By'.
-  adds 'CREATED_AT'   'Created At'.
-  adds 'ENTITY'       'Section'.
-  adds 'MESSAGE_TEXT' 'Message'.
+  " REQ_ID
+  APPEND VALUE lvc_s_fcat(
+           fieldname = 'REQ_ID'
+           coltext   = 'REQ ID'
+           outputlen = 18
+           key       = abap_true )
+         TO ct_fcat.
 
-  "=== Auto-scale width để ALV fill full width ===
-  DATA lv_cols  TYPE i.
-  DATA lv_total TYPE i VALUE 140.
-  DATA lv_each  TYPE i.
+  " STATUS
+  APPEND VALUE lvc_s_fcat(
+           fieldname = 'STATUS'
+           coltext   = 'Status'
+           outputlen = 12 )
+         TO ct_fcat.
 
-  lv_cols = lines( ct_fcat ).
+  " CREATED_BY
+  APPEND VALUE lvc_s_fcat(
+           fieldname = 'CREATED_BY'
+           coltext   = 'Created By'
+           outputlen = 15 )
+         TO ct_fcat.
 
-  IF lv_cols > 0.
-    lv_each = lv_total / lv_cols.
-  ENDIF.
+  " CREATED_AT
+  APPEND VALUE lvc_s_fcat(
+           fieldname = 'CREATED_AT'
+           coltext   = 'Created At'
+           outputlen = 15 )
+         TO ct_fcat.
 
-  LOOP AT ct_fcat ASSIGNING FIELD-SYMBOL(<f>).
-    <f>-outputlen = lv_each.
-  ENDLOOP.
+  " ENTITY (Section)
+  APPEND VALUE lvc_s_fcat(
+           fieldname = 'ENTITY'
+           coltext   = 'Section'
+           outputlen = 8 )
+         TO ct_fcat.
+
+  APPEND VALUE lvc_s_fcat(
+           fieldname = 'MESSAGE_TEXT'
+           coltext   = 'Message'
+           outputlen = 120 )
+         TO ct_fcat.
 
 ENDFORM.
 *-----------------------------------------------------------------------OVERVIEW-----------------------------------------------------------------------
@@ -2871,9 +2923,7 @@ FORM show_alv_report_0400.
     DATA lt_fcat TYPE lvc_t_fcat.
     PERFORM build_fcat_0400 CHANGING lt_fcat.
 
-    gs_layout = VALUE #( zebra = abap_true
-                         col_opt    = abap_true
-                         cwidth_opt = abap_true ).
+    gs_layout = VALUE #( zebra = abap_true ).
 
     go_alv_0400->set_table_for_first_display(
       EXPORTING
@@ -2886,10 +2936,45 @@ FORM show_alv_report_0400.
   ELSE.
 
     go_alv_0400->refresh_table_display( ).
-    go_alv_0400->set_frontend_layout( gs_layout ).
   ENDIF.
 
 ENDFORM.
+*&---------------------------------------------------------------------*
+*& Class LCL_HTML_HANDLER
+*&---------------------------------------------------------------------*
+CLASS lcl_html_handler DEFINITION.
+  PUBLIC SECTION.
+    METHODS on_sapevent
+      FOR EVENT sapevent OF cl_gui_html_viewer
+      IMPORTING action frame getdata postdata query_table.
+ENDCLASS.
+*&---------------------------------------------------------------------*
+*& Class LCL_HTML_HANDLER IMPLEMENTATION
+*&---------------------------------------------------------------------*
+CLASS lcl_html_handler IMPLEMENTATION.
+  METHOD on_sapevent.
+
+    DATA lv_evt    TYPE string.
+    DATA lv_status TYPE string.
+
+    lv_evt = action.
+
+    REPLACE ALL OCCURRENCES OF 'SAPEVENT:' IN lv_evt WITH ''.
+
+    IF lv_evt CS 'FILTER:'.
+      SPLIT lv_evt AT ':' INTO DATA(dummy) lv_status.
+      TRANSLATE lv_status TO UPPER CASE.
+
+      GV_FLT_STATUS = lv_status.
+
+    PERFORM refresh_alv_data_0400.
+    PERFORM show_alv_report_0400.
+    PERFORM create_chart_area_0400.
+
+    ENDIF.
+
+  ENDMETHOD.
+ENDCLASS.
 *&---------------------------------------------------------------------*
 *& Form CREATE_CHART_AREA_0400
 *&---------------------------------------------------------------------*
@@ -2919,6 +3004,13 @@ FORM create_chart_area_0400.
   go_doc_chart->display_document(
     reuse_control = abap_true
     parent        = go_cont_chart_0400 ).
+
+  IF go_html_handler IS INITIAL.
+    CREATE OBJECT go_html_handler.
+
+    SET HANDLER go_html_handler->on_sapevent
+        FOR go_doc_chart->html_control.
+  ENDIF.
 
 ENDFORM.
 
@@ -3031,7 +3123,6 @@ FORM render_html_chart USING it_data  TYPE ANY TABLE
   DATA: lt_html TYPE STANDARD TABLE OF w3html,
         ls_html TYPE w3html.
 
-  " Các biến trung gian
   DATA: lv_pct_curr TYPE p DECIMALS 1,
         lv_width    TYPE string,
         lv_val_str  TYPE string,
@@ -3046,61 +3137,41 @@ FORM render_html_chart USING it_data  TYPE ANY TABLE
 
   CLEAR lt_html.
 
-  "====================================================================
-  " MAIN CONTAINER (Compact style)
-  "====================================================================
+*----------------------------------------------------------------------
+* MAIN CONTAINER & HEADER
+*----------------------------------------------------------------------
   CLEAR ls_html.
-  " Giảm border-radius và shadow nhẹ hơn
-  ls_html-line = '<div style="font-family:''Segoe UI'', Arial, sans-serif; padding:0; ' &&
-                 'background:#fff; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.08); ' &&
-                 'overflow:hidden; border:1px solid #e0e0e0;">'.
+  ls_html-line = '<div style="font-family:Arial, sans-serif; background:#fff; border:1px solid #ccc;">'.
   APPEND ls_html TO lt_html.
 
-  "====================================================================
-  " HEADER (Thu gọn chiều cao)
-  "====================================================================
   CLEAR ls_html.
-  " Padding giảm xuống 10px 15px
-  ls_html-line = '<div style="background-color:#4A5568; ' &&
-                 'padding:10px 15px; display:flex; justify-content:space-between; align-items:center; color:white;">'.
+  ls_html-line = '<div style="background-color:#4A5568; padding:8px 10px; color:white;">'.
   APPEND ls_html TO lt_html.
 
-  " Title bên trái
-  lv_line = '<div style="font-size:15px; font-weight:600; letter-spacing:0.3px;">' &&
-            '📊 ' && iv_title &&
-            '</div>'.
-  CLEAR ls_html. ls_html-line = lv_line. APPEND ls_html TO lt_html.
-
-  " Total Badge bên phải (đưa lên cùng dòng với title cho gọn)
   lv_val_str = iv_total. CONDENSE lv_val_str.
-  lv_line = '<div style="font-size:11px; opacity:0.9; background:rgba(255,255,255,0.1); ' &&
-            'padding:2px 8px; border-radius:10px;">' &&
-            'Total: <b>' && lv_val_str && '</b>' &&
-            '</div>'.
+
+  lv_line = '<table width="100%"><tr>' &&
+            '<td style="color:white; font-weight:bold;">📊 ' && iv_title && '</td>' &&
+            '<td align="right" style="color:#eee; font-size:11px;">Total: ' && lv_val_str && '</td>' &&
+            '</tr></table>'.
+
   CLEAR ls_html. ls_html-line = lv_line. APPEND ls_html TO lt_html.
+  CLEAR ls_html. ls_html-line = '</div>'. APPEND ls_html TO lt_html.
 
-  CLEAR ls_html. ls_html-line = '</div>'. APPEND ls_html TO lt_html. " End Header
+*----------------------------------------------------------------------
+* BODY CHART
+*----------------------------------------------------------------------
+  CLEAR ls_html. ls_html-line = '<div style="padding:10px;">'. APPEND ls_html TO lt_html.
 
-  "====================================================================
-  " BODY CONTENT (Compact Padding)
-  "====================================================================
   CLEAR ls_html.
-  " Padding body giảm xuống 12px
-  ls_html-line = '<div style="padding:12px;">'.
-  APPEND ls_html TO lt_html.
-
-  " START TABLE
-  CLEAR ls_html.
-  ls_html-line = '<table style="width:100%; border-collapse:collapse; border:none;">'.
+  ls_html-line = '<table width="100%" cellspacing="0" cellpadding="0" style="font-size:12px;">'.
   APPEND ls_html TO lt_html.
 
   LOOP AT it_data ASSIGNING <fs_row>.
-    " Ánh xạ dữ liệu
     ASSIGN COMPONENT 'LABEL' OF STRUCTURE <fs_row> TO <fs_label>.
     ASSIGN COMPONENT 'VAL'   OF STRUCTURE <fs_row> TO <fs_val>.
     ASSIGN COMPONENT 'COLOR' OF STRUCTURE <fs_row> TO <fs_color>.
 
-    " Tính toán
     IF <fs_val> IS ASSIGNED.
       lv_val_str = <fs_val>. CONDENSE lv_val_str.
       IF iv_total > 0.
@@ -3109,104 +3180,81 @@ FORM render_html_chart USING it_data  TYPE ANY TABLE
         lv_pct_curr = 0.
       ENDIF.
       lv_width = lv_pct_curr. CONDENSE lv_width.
-    ELSE.
-      CLEAR: lv_val_str, lv_width, lv_pct_curr.
     ENDIF.
 
-    IF <fs_label> IS ASSIGNED. lv_label = <fs_label>. ELSE. CLEAR lv_label. ENDIF.
+    IF <fs_label> IS ASSIGNED. lv_label = <fs_label>. ELSE. lv_label = ''. ENDIF.
     IF <fs_color> IS ASSIGNED. lv_color = <fs_color>. ELSE. CLEAR lv_color. ENDIF.
 
-    DATA: lv_icon TYPE string.
+    DATA(lv_icon) = ''.
     CASE lv_label.
-      WHEN 'READY'.     lv_icon = '⚪'.
-      WHEN 'ERROR'.     lv_icon = '🔴'.
-      WHEN 'SUBMITTED'. lv_icon = '🟡'.
-      WHEN 'APPROVED'.  lv_icon = '🟢'.
-      WHEN 'REJECTED'.  lv_icon = '🔴'.
-      WHEN 'REWORK'.    lv_icon = '🟣'.
-      WHEN OTHERS.      lv_icon = '⚫'.
+      WHEN 'READY'.     lv_icon = '○'.
+      WHEN 'ERROR'.     lv_icon = '●'.
+      WHEN 'SUBMITTED'. lv_icon = '◎'.
+      WHEN 'APPROVED'.  lv_icon = '✔'.
+      WHEN 'REJECTED'.  lv_icon = '✖'.
+      WHEN 'REWORK'.    lv_icon = '↺'.
+      WHEN OTHERS.      lv_icon = '•'.
     ENDCASE.
 
-    " VẼ DÒNG (TR)
     CLEAR ls_html.
-    ls_html-line = '<tr style="border-bottom:1px solid #f5f5f5;">'.
+    ls_html-line = '<tr style="height:30px; border-bottom:1px solid #f9f9f9;">'.
     APPEND ls_html TO lt_html.
 
-    " --- COL 1: LABEL ---
-    " Padding giảm mạnh: 6px trên/dưới. Font giảm xuống 12px
-    lv_line = '<td style="width:130px; padding:6px 4px; vertical-align:middle; white-space:nowrap;">' &&
-              '<span style="margin-right:4px; font-size:10px;">' && lv_icon && '</span>' &&
-              '<span style="font-size:11px; font-weight:700; color:#555; text-transform:uppercase;">' &&
-              lv_label && '</span>' &&
-              '</td>'.
+    " --- COL 1: LABEL (FIX CỨNG 160px) ---
+    lv_line =
+      '<td width="160" style="padding:5px; white-space:nowrap; vertical-align:middle;">' &&
+        '<a href="SAPEVENT:FILTER:' && lv_label && '" style="text-decoration:none; color:#333; cursor:pointer;">' &&
+           '<b>' && lv_icon && '</b>&nbsp;&nbsp;' &&
+           '<b>' && lv_label && '</b>' &&
+        '</a>' &&
+      '</td>'.
     CLEAR ls_html. ls_html-line = lv_line. APPEND ls_html TO lt_html.
 
-    " --- COL 2: BAR ---
-    CLEAR ls_html.
-    ls_html-line = '<td style="padding:6px 8px; vertical-align:middle;">'.
-    APPEND ls_html TO lt_html.
-
-    " Thanh Bar chiều cao giảm còn 8px (Slim Bar)
-    lv_line = '<div style="height:8px; background-color:#edf2f7; border-radius:4px; overflow:hidden; width:100%;">' &&
-              '<div style="height:100%; width:' && lv_width && '%; background-color:' && lv_color && '; border-radius:4px;"></div>' &&
-              '</div>'.
+    " --- COL 2: BAR (AUTO WIDTH) ---
+    lv_line =
+      '<td style="padding:5px 10px; vertical-align:middle;">' &&
+        '<div style="width:100%; height:8px; background-color:#edf2f7; border-radius:4px;">' &&
+           '<div style="width:' && lv_width && '%; height:100%; background-color:' && lv_color && '; border-radius:4px;"></div>' &&
+        '</div>' &&
+      '</td>'.
     CLEAR ls_html. ls_html-line = lv_line. APPEND ls_html TO lt_html.
 
-    CLEAR ls_html. ls_html-line = '</td>'. APPEND ls_html TO lt_html.
+    " --- COL 3: VALUE (FIX CỨNG 100px) ---
+    DATA lv_pct_str TYPE string.
+    lv_pct_str = |{ lv_pct_curr }|. CONDENSE lv_pct_str.
 
-    " --- COL 3: VALUE ---
-    " Gom Value và % lại gọn gàng. Font value 13px bold.
-    DATA: lv_pct_str TYPE string.
-    lv_pct_str = lv_pct_curr. CONDENSE lv_pct_str.
-
-    lv_line = '<td style="width:80px; padding:6px 4px; text-align:right; vertical-align:middle;">' &&
-              '<span style="font-size:13px; font-weight:700; color:#333;">' && lv_val_str && '</span>' &&
-              '<span style="font-size:10px; color:#888; margin-left:4px;">(' && lv_pct_str && '%)</span>' &&
-              '</td>'.
+    lv_line =
+      '<td width="100" align="right" style="padding:5px; white-space:nowrap; vertical-align:middle;">' &&
+        '<b>' && lv_val_str && '</b>' &&
+        '<span style="color:#888; font-size:10px; margin-left:3px;">(' && lv_pct_str && '%)</span>' &&
+      '</td>'.
     CLEAR ls_html. ls_html-line = lv_line. APPEND ls_html TO lt_html.
 
     CLEAR ls_html. ls_html-line = '</tr>'. APPEND ls_html TO lt_html.
-
   ENDLOOP.
 
   CLEAR ls_html. ls_html-line = '</table>'. APPEND ls_html TO lt_html.
-  CLEAR ls_html. ls_html-line = '</div>'. APPEND ls_html TO lt_html. " End Body
+  CLEAR ls_html. ls_html-line = '</div>'. APPEND ls_html TO lt_html.
 
-  "====================================================================
-  " FOOTER (Nhỏ gọn)
-  "====================================================================
-  DATA: lv_date_str TYPE string, lv_time_str TYPE string.
+*----------------------------------------------------------------------
+* FOOTER
+*----------------------------------------------------------------------
+  DATA: lv_date_str TYPE string.
   lv_date_str = |{ sy-datum DATE = USER }|.
-  lv_time_str = |{ sy-uzeit TIME = USER }|.
 
   CLEAR ls_html.
-  ls_html-line = '<div style="background:#f8fafc; padding:6px 15px; border-top:1px solid #eee;">' &&
-                 '<table style="width:100%; border:none; border-collapse:collapse;"><tr>'.
+  ls_html-line = '<div style="background:#f9f9f9; padding:5px; color:#aaa; font-size:10px; border-top:1px solid #ddd;">Updated: ' && lv_date_str && '</div>'.
   APPEND ls_html TO lt_html.
 
-  lv_line = '<td style="text-align:left; font-size:10px; color:#a0aec0;">' &&
-            '🕒 ' && lv_date_str && ' ' && lv_time_str && '</td>'.
-  CLEAR ls_html. ls_html-line = lv_line. APPEND ls_html TO lt_html.
+  CLEAR ls_html. ls_html-line = '</div>'. APPEND ls_html TO lt_html.
 
-  lv_line = '<td style="text-align:right; font-size:10px; color:#a0aec0;">' &&
-            '👤 ' && sy-uname && '</td>'.
-  CLEAR ls_html. ls_html-line = lv_line. APPEND ls_html TO lt_html.
-
-  CLEAR ls_html. ls_html-line = '</tr></table></div>'. APPEND ls_html TO lt_html.
-
-  " End Main Container
-  CLEAR ls_html.
-  ls_html-line = '</div>'.
-  APPEND ls_html TO lt_html.
-
-  " Render
   go_doc_chart->add_static_html(
     string_with_html = ''
     table_with_html  = lt_html ).
 
 ENDFORM.
 *---------------------------------------------------------------------*
-* FORM SHOW_MONITORING_ALV_0401
+* FORM SHOW_MONITORING_ALV_0401 (UPDATED ORDER)
 *---------------------------------------------------------------------*
 FORM show_monitoring_alv_0401 .
 
@@ -3215,9 +3263,10 @@ FORM show_monitoring_alv_0401 .
         ls_layo TYPE lvc_s_layo.
 
   CLEAR lt_fcat.
-  ls_layo-sel_mode   = 'A'.
-  ls_layo-no_rowmark = abap_false.
-  " ICON
+
+  "===============================================================
+  " 1 — ICON
+  "===============================================================
   CLEAR ls_fcat.
   ls_fcat-fieldname = 'ICON'.
   ls_fcat-coltext   = 'Sts'.
@@ -3225,53 +3274,77 @@ FORM show_monitoring_alv_0401 .
   ls_fcat-outputlen = 4.
   APPEND ls_fcat TO lt_fcat.
 
-  " REQ_ID
+  "===============================================================
+  " 2 — REQ_ID
+  "===============================================================
   CLEAR ls_fcat.
   ls_fcat-fieldname = 'REQ_ID'.
   ls_fcat-coltext   = 'Request ID'.
-  ls_fcat-key       = abap_true.
+*  ls_fcat-key       = abap_true.
+  ls_fcat-emphasize = 'C110'.
+  ls_fcat-outputlen = 20.
   APPEND ls_fcat TO lt_fcat.
 
-  " REQ_TYPE
-  CLEAR ls_fcat.
-  ls_fcat-fieldname = 'REQ_TYPE'.
-  ls_fcat-coltext   = 'Type'.
-  APPEND ls_fcat TO lt_fcat.
-
-  " STATUS
+  "===============================================================
+  " 3 — STATUS (mới được move lên đây)
+  "===============================================================
   CLEAR ls_fcat.
   ls_fcat-fieldname = 'STATUS'.
   ls_fcat-coltext   = 'Status'.
+  ls_fcat-outputlen = 12.
   APPEND ls_fcat TO lt_fcat.
 
-  " BP_NUMBER
+  "===============================================================
+  " 4 — REQ_TYPE
+  "===============================================================
+  CLEAR ls_fcat.
+  ls_fcat-fieldname = 'REQ_TYPE'.
+  ls_fcat-coltext   = 'Type'.
+  ls_fcat-outputlen = 10.
+  APPEND ls_fcat TO lt_fcat.
+
+  "===============================================================
+  " 5 — BP_NUMBER
+  "===============================================================
   CLEAR ls_fcat.
   ls_fcat-fieldname = 'BP_NUMBER'.
   ls_fcat-coltext   = 'BP'.
+  ls_fcat-outputlen = 15.
   APPEND ls_fcat TO lt_fcat.
 
-  " CREATED_BY
+  "===============================================================
+  " 6 — CREATED_BY
+  "===============================================================
   CLEAR ls_fcat.
   ls_fcat-fieldname = 'CREATED_BY'.
   ls_fcat-coltext   = 'Created By'.
+  ls_fcat-outputlen = 12.
   APPEND ls_fcat TO lt_fcat.
 
-  " SUBMITTED_ON
+  "===============================================================
+  " 7 — SUBMITTED_ON
+  "===============================================================
   CLEAR ls_fcat.
   ls_fcat-fieldname = 'SUBMITTED_ON'.
   ls_fcat-coltext   = 'Submitted On'.
+  ls_fcat-outputlen = 14.
   APPEND ls_fcat TO lt_fcat.
 
-  " DECISION_COMMENTS
+  "===============================================================
+  " 8 — DECISION_COMMENTS (always last, wider)
+  "===============================================================
   CLEAR ls_fcat.
   ls_fcat-fieldname = 'DECISION_COMMENTS'.
   ls_fcat-coltext   = 'Decision / Note'.
-  ls_fcat-outputlen = 60.   " đủ đọc comment
+  ls_fcat-outputlen = 120.
   APPEND ls_fcat TO lt_fcat.
 
-  "=== Layout ===
+  "===============================================================
+  " Layout
+  "===============================================================
   ls_layo-zebra      = abap_true.
-  ls_layo-cwidth_opt = abap_true.
+*  ls_layo-cwidth_opt = abap_true.
+  ls_layo-sel_mode   = 'A'.
   ls_layo-grid_title = 'Customer Upload – Monitoring Dashboard'.
 
   CALL METHOD go_alv_0401->set_table_for_first_display
@@ -3405,6 +3478,10 @@ FORM apply_filter_0411.
       WHERE change_date <= @p_date_to
       ORDER BY change_date DESCENDING, change_time DESCENDING
       INTO TABLE @gt_log_all.
+
+   ELSEIF p_date_from IS INITIAL AND p_date_to IS INITIAL.
+      PERFORM load_all_log_0411.
+      go_alv_log->refresh_table_display( ).
   ENDIF.
 
   IF gt_log_all IS INITIAL.
@@ -3493,20 +3570,21 @@ FORM display_log_0411.
         <fcat>-col_pos = 10.
 
       WHEN 'MESSAGE'.
-        <fcat>-outputlen = 80.
+        <fcat>-outputlen = 120.
         <fcat>-coltext = 'Message / Description'.
         <fcat>-col_pos = 11.
 
       WHEN 'PROGNAME'.
         <fcat>-coltext = 'Function Class'.
         <fcat>-col_pos = 12.
+        <fcat>-no_out = abap_true.
 
     ENDCASE.
   ENDLOOP.
 
   CLEAR ls_layo.
-  ls_layo-cwidth_opt = abap_true.
   ls_layo-zebra      = abap_true.
+  ls_layo-cwidth_opt = abap_true.
   ls_layo-no_merging = abap_false.
   ls_layo-grid_title = 'All Changed Log Overview'.
 
@@ -3608,25 +3686,55 @@ ENDCLASS.
 CLASS zcl_fa25sap07_mon_handler IMPLEMENTATION.
   METHOD handle_double_click.
 
-    DATA ls_row TYPE ty_mon_0401.
+    DATA ls_row   TYPE ty_mon_0401.
+    DATA ls_hdr   TYPE zcust_bp_req_hdr.
 
+    "=== Lấy dòng được double-click ===
     READ TABLE gt_mon_0401 INTO ls_row INDEX e_row-index.
     IF sy-subrc <> 0.
       MESSAGE S041(ZCRP_MSG) DISPLAY LIKE 'E'.
       RETURN.
     ENDIF.
 
-    IF ls_row-status <> 'REWORK'.
-      MESSAGE S042(ZCRP_MSG) DISPLAY LIKE 'E'.
+    "=== Lấy header để check BP đã tạo hay chưa ===
+    SELECT SINGLE *
+      FROM zcust_bp_req_hdr
+      INTO @ls_hdr
+      WHERE req_id = @ls_row-req_id.
+
+    IF ls_hdr-bp_number IS NOT INITIAL.
+
+      DATA(request) = NEW cl_bupa_navigation_request( ).
+      DATA(options) = NEW cl_bupa_dialog_joel_options( ).
+
+      request->set_partner_number( ls_hdr-bp_number ).
+      request->set_bupa_activity( iv_value = cl_bupa_navigation_request=>gc_activity_display ).
+
+      options->set_locator_visible( abap_false ).
+      options->set_navigation_disabled( abap_false ).
+
+      cl_bupa_dialog_joel=>start_with_navigation(
+           iv_request = request
+           iv_options = options ).
+
       RETURN.
     ENDIF.
 
-    "=== QUAN TRỌNG: Set mode + req_id y như đồng nghiệp bạn ===
-    GD_SCREEN_MODE = GC_MODE_DISPLAY.
-    GS_REQ_HDR-REQ_ID = ls_row-req_id.
-    GS_REQ_HDR-STATUS = ls_row-status.
+    IF ls_row-status = 'REWORK'.
 
-    MESSAGE S043(ZCRP_MSG) DISPLAY LIKE 'E' WITH GS_REQ_HDR-REQ_ID.
+      GD_SCREEN_MODE         = GC_MODE_DISPLAY.
+      GS_REQ_HDR-REQ_ID      = ls_row-req_id.
+      GS_REQ_HDR-STATUS      = ls_row-status.
+
+      MESSAGE S043(ZCRP_MSG) DISPLAY LIKE 'S' WITH GS_REQ_HDR-REQ_ID.
+
+      CALL SCREEN 300.
+      RETURN.
+
+    ENDIF.
+
+    GD_SCREEN_MODE    = GC_MODE_DISPLAY.
+    GS_REQ_HDR-REQ_ID = ls_row-req_id.
 
     CALL SCREEN 300.
 
@@ -3745,6 +3853,23 @@ CLASS LCL_EVENT_HANDLER IMPLEMENTATION.
       GS_REQ_HDR-REQ_ID = ls_row-req_id.
       GS_REQ_HDR-STATUS = ls_row-status.
       GS_REQ_HDR-BP_NUMBER = LS_ROW-BP_NUMBER.
+      IF GS_REQ_HDR-BP_NUMBER IS NOT INITIAL.
+
+        DATA(request) = NEW cl_bupa_navigation_request( ).
+        DATA(options) = NEW cl_bupa_dialog_joel_options( ).
+
+        request->set_partner_number( GS_REQ_HDR-BP_NUMBER ).
+        request->set_bupa_activity( iv_value = cl_bupa_navigation_request=>gc_activity_display ).
+
+        options->set_locator_visible( abap_false ).
+        options->set_navigation_disabled( abap_false ).
+
+        cl_bupa_dialog_joel=>start_with_navigation(
+             iv_request = request
+             iv_options = options ).
+
+        RETURN.
+      ENDIF.
       CLEAR: GV_OKCODE.
       CALL SCREEN 300.
     ENDIF.
@@ -3864,7 +3989,7 @@ FORM ALV_LAYOUT  USING    PV_GRID_NM TYPE FIELDNAME.
   ENDCASE.
 
   GS_LAYOUT = VALUE #( NO_ROWINS  = ABAP_ON
-                     SEL_MODE   = 'D'
+*                     SEL_MODE   = 'D'
                      STYLEFNAME = 'STYLE'
                      ZEBRA      = ABAP_ON
                      SMALLTITLE = ABAP_ON
@@ -4117,8 +4242,14 @@ FORM DISPLAY_REQ_INF  USING    I_GS_REQ_HDR_REQ_ID.
     LEFT JOIN T002 AS B ON B~SPRAS = A~LANGU
     INTO CORRESPONDING FIELDS OF TABLE @GT_LANGU
     WHERE A~REQ_ID = @I_GS_REQ_HDR_REQ_ID.
+  IF SY-SUBRC = 0.
+    READ TABLE GT_LANGU INTO GS_LANGU WITH KEY SPRAS = GS_GEN-LANGU.
+    IF SY-SUBRC = 0.
+      GS_LANGUA = GS_LANGU-LAISO.
+    ENDIF.
+  ENDIF.
 
-    GS_LANGUA = GS_LANGU-LAISO.
+
 
   SELECT SINGLE *
   FROM ZCUST_BP_STG_FI

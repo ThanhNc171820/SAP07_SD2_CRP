@@ -31,7 +31,8 @@ FUNCTION zfm_crp_create_bp.
     ls_sgm         TYPE ukm_s_bp_cms_sgm,
     lt_chk         TYPE bapiret2_t,
     lv_score       TYPE ukm_own_rating,
-    lv_followup    TYPE dats.
+    lv_followup    TYPE dats,
+    ls_addr_comm    TYPE bus_ei_communication.
 
   "====================================================================
   " STEP 1: READ STAGING DATA
@@ -92,6 +93,18 @@ FUNCTION zfm_crp_create_bp.
   ls_data-partner-central_data-common-data-bp_centraldata-searchterm1 = ls_general-sort1.
   ls_data-partner-central_data-common-datax-bp_centraldata-searchterm1 = abap_true.
 
+  ls_data-partner-central_data-common-data-bp_centraldata-searchterm2 = ls_general-sort2.
+  ls_data-partner-central_data-common-datax-bp_centraldata-searchterm2 = abap_true.
+
+  "ls_data-partner-central_data-common-data-bp_centraldata-title_key = ls_general-title.
+  "ls_data-partner-central_data-common-datax-bp_centraldata-title_key = abap_true.
+
+  ls_data-partner-central_data-common-data-bp_centraldata-titleletter = ls_general-compliments.
+  ls_data-partner-central_data-common-datax-bp_centraldata-titleletter = abap_true.
+
+  ls_data-partner-central_data-common-data-bp_centraldata-partnerlanguage = ls_general-langu.
+  ls_data-partner-central_data-common-datax-bp_centraldata-partnerlanguage = abap_true.
+
   CASE ls_general-bp_type.
     WHEN '1'. " PERSON
       ls_data-partner-central_data-common-data-bp_person-firstname = ls_general-first_name.
@@ -103,12 +116,21 @@ FUNCTION zfm_crp_create_bp.
       ls_data-partner-central_data-common-data-bp_person-correspondlanguage = ls_general-langu.
       ls_data-partner-central_data-common-datax-bp_person-correspondlanguage = abap_true.
 
+
     WHEN '2'. " ORGANIZATION
       ls_data-partner-central_data-common-data-bp_organization-name1 = ls_general-name1.
       ls_data-partner-central_data-common-datax-bp_organization-name1 = abap_true.
 
       ls_data-partner-central_data-common-data-bp_organization-name2 = ls_general-name2.
       ls_data-partner-central_data-common-datax-bp_organization-name2 = abap_true.
+
+      ls_data-partner-central_data-common-data-bp_organization-name3 = ls_general-name3.
+      ls_data-partner-central_data-common-datax-bp_organization-name3 = abap_true.
+
+      ls_data-partner-central_data-common-data-bp_organization-name4 = ls_general-name4.
+      ls_data-partner-central_data-common-datax-bp_organization-name4 = abap_true.
+
+
 
     WHEN '3'. " GROUP
       ls_data-partner-central_data-common-data-bp_group-namegroup1 = ls_general-name1.
@@ -117,30 +139,90 @@ FUNCTION zfm_crp_create_bp.
       ls_data-partner-central_data-common-data-bp_group-namegroup2 = ls_general-name2.
       ls_data-partner-central_data-common-datax-bp_group-namegroup2 = abap_true.
 
+
+
   ENDCASE.
 
   "====================================================================
   " STEP 5: ADDRESS
   "====================================================================
+  " --- 5A. Telephone (Landline) ---
+  IF ls_general-tel_number IS NOT INITIAL.
+    APPEND VALUE #(
+      contact-task            = 'I'  " FIX 3: Task nằm trong contact
+      contact-data-telephone  = ls_general-tel_number
+      contact-data-country    = ls_general-country
+      contact-data-r_3_user   = '1'  " 1 = Landline
+      contact-datax-telephone = abap_true
+      contact-datax-country   = abap_true
+      contact-datax-r_3_user  = abap_true
+    ) TO ls_addr_comm-phone-phone.
+  ENDIF.
+
+  " --- 5B. Mobile Phone ---
+  IF ls_general-mob_number IS NOT INITIAL.
+    APPEND VALUE #(
+      contact-task            = 'I'
+      contact-data-telephone  = ls_general-mob_number
+      contact-data-country    = ls_general-country
+      contact-data-r_3_user   = '2'  " FIX 3: 2 = Mobile Phone
+      contact-datax-telephone = abap_true
+      contact-datax-country   = abap_true
+      contact-datax-r_3_user  = abap_true
+    ) TO ls_addr_comm-phone-phone.   " Vẫn dùng bảng phone-phone, hệ thống tự tách dựa vào r_3_user
+  ENDIF.
+
+  " --- 5C. Fax ---
+  IF ls_general-fax_number IS NOT INITIAL.
+    APPEND VALUE #(
+      contact-task            = 'I'
+      contact-data-fax        = ls_general-fax_number
+      contact-data-country    = ls_general-country
+      contact-datax-fax       = abap_true
+      contact-datax-country   = abap_true
+    ) TO ls_addr_comm-fax-fax.
+  ENDIF.
+
+  " --- 5D. Email ---
+  IF ls_general-email IS NOT INITIAL.
+    APPEND VALUE #(
+      contact-task         = 'I'
+      contact-data-e_mail  = ls_general-email
+      contact-data-std_no  = abap_true
+      contact-datax-e_mail = abap_true
+      contact-datax-std_no = abap_true
+    ) TO ls_addr_comm-smtp-smtp.
+  ENDIF.
+  ""
   APPEND VALUE bus_ei_bupa_address(
     task = 'I'
     data_key-operation = 'XXDFLT'
     data-postal-data-city = ls_general-city1
+    data-postal-data-district = ls_general-city2
     data-postal-data-postl_cod1 = ls_general-post_code
     data-postal-data-street = ls_general-street
     data-postal-data-house_no = ls_general-house_num
     data-postal-data-country = ls_general-country
     data-postal-data-region = ls_general-region
+    data-postal-data-time_zone = ls_general-time_zone
+    data-postal-data-taxjurcode = ls_general-taxjurcode
     data-postal-data-langu = ls_general-langu
+    data-communication          = ls_addr_comm
     data-postal-datax-city = abap_true
+    data-postal-datax-district = abap_true
     data-postal-datax-postl_cod1 = abap_true
     data-postal-datax-street = abap_true
     data-postal-datax-house_no = abap_true
     data-postal-datax-country = abap_true
     data-postal-datax-region = abap_true
     data-postal-datax-langu = abap_true
+    data-postal-datax-time_zone = abap_true
+    data-postal-datax-taxjurcode = abap_true
     currently_valid = abap_true
   ) TO ls_data-partner-central_data-address-addresses.
+
+
+
 
   "====================================================================
   " STEP 6: BP ROLES (FLCU00, FLCU01, UKM000)
@@ -211,22 +293,51 @@ FUNCTION zfm_crp_create_bp.
       data_key-vkorg = <fs_sa>-vkorg
       data_key-vtweg = <fs_sa>-vtweg
       data_key-spart = <fs_sa>-spart
+
+*      data-waers = <fs_sa>-waers
+*      data-kalks = <fs_sa>-kalks
+*      data-vwerk = <fs_sa>-vwerk
+*      data-inco1 = <fs_sa>-inco1
+*      data-inco2_l = <fs_sa>-inco2_l
+*      data-vsbed = <fs_sa>-vsbed
+*      data-zterm = <fs_sa>-zterm
+*      data-kzazu = 'X'
+      "--- Order
+      data-bzirk   = <fs_sa>-bzirk
+      data-kdgrp   = <fs_sa>-kdgrp
+      "data-vkbur   = <fs_sa>-vkbur
+      data-awahr   = <fs_sa>-awahr
       data-waers = <fs_sa>-waers
       data-kalks = <fs_sa>-kalks
-      data-vwerk = <fs_sa>-vwerk
-      data-inco1 = <fs_sa>-inco1
-      data-inco2_l = <fs_sa>-inco2_l
-      data-vsbed = <fs_sa>-vsbed
-      data-zterm = <fs_sa>-zterm
+      "--- Shipping
+      data-lprio   = <fs_sa>-lprio
+      data-vwerk   = <fs_sa>-vwerk
+      data-vsbed   = <fs_sa>-vsbed
+      data-kztlf = <fs_sa>-kztlf
       data-kzazu = 'X'
-      datax-waers = abap_true
-      datax-kalks = abap_true
-      datax-vwerk = abap_true
-      datax-inco1 = abap_true
+      "--- Billing
+      data-inco1   = <fs_sa>-inco1
+      data-inco2_l = <fs_sa>-inco2_l
+      data-zterm   = <fs_sa>-zterm
+      data-ktgrd   = <fs_sa>-ktgrd
+
+
+      "---Flag
+      datax-bzirk   = abap_true
+      datax-kdgrp   = abap_true
+      datax-vkbur   = abap_true
+      datax-awahr   = abap_true
+      datax-waers   = abap_true
+      datax-kalks   = abap_true
+      datax-kzazu   = abap_true
+      datax-lprio   = abap_true
+      datax-vwerk   = abap_true
+      datax-vsbed   = abap_true
+      datax-kztlf   = abap_true
+      datax-inco1   = abap_true
       datax-inco2_l = abap_true
-      datax-vsbed = abap_true
-      datax-kzazu = abap_true
-      datax-zterm = abap_true
+      datax-zterm   = abap_true
+      datax-ktgrd   = abap_true
     ).
 
     APPEND ls_sales TO ls_data-customer-sales_data-sales.

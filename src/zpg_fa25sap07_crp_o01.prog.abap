@@ -139,6 +139,10 @@ MODULE GET_GROUP_DATA OUTPUT.
     GV_DATA_LOADED = ABAP_TRUE.
   ENDIF.
 
+  IF GD_SCREEN_MODE = GC_MODE_CHANGE.
+    GV_DATA_LOADED = ABAP_TRUE.
+  ENDIF.
+
   IF GS_SA-VKORG IS NOT INITIAL
     AND GD_SCREEN_MODE = GC_MODE_CHANGE
     AND GV_DATA_LOADED = ABAP_FALSE.
@@ -253,6 +257,27 @@ MODULE REQUIRED_FIELD OUTPUT.
         WHEN OTHERS.
       ENDCASE.
     ENDIF.
+
+    IF SCREEN-GROUP1 = 'NME' AND GS_GEN-BP_TYPE = '2'.
+      CASE GD_SCREEN_MODE.
+        WHEN GC_MODE_CREATE OR GC_MODE_CHANGE.
+          SCREEN-INPUT = '1'.
+        WHEN GC_MODE_DISPLAY.
+          SCREEN-INPUT = '0'.
+        WHEN OTHERS.
+      ENDCASE.
+    ENDIF.
+
+    IF SCREEN-GROUP1 = 'NME' AND GS_GEN-BP_TYPE = '3'.
+      CASE GD_SCREEN_MODE.
+        WHEN GC_MODE_CREATE OR GC_MODE_CHANGE.
+          SCREEN-INPUT = '1'.
+        WHEN GC_MODE_DISPLAY.
+          SCREEN-INPUT = '0'.
+        WHEN OTHERS.
+      ENDCASE.
+    ENDIF.
+
     IF SCREEN-GROUP1 = 'RQ1'.
       CASE GD_SCREEN_MODE.
         WHEN GC_MODE_CREATE OR GC_MODE_CHANGE.
@@ -292,11 +317,6 @@ ENDMODULE.
 *&---------------------------------------------------------------------*
 *& Module BUILD_SCREEN_0400 OUTPUT
 *&---------------------------------------------------------------------*
-*&
-*&---------------------------------------------------------------------*
-*&---------------------------------------------------------------------*
-*& Form BUILD_SCREEN_0400
-*&---------------------------------------------------------------------*
 MODULE BUILD_SCREEN_0400 OUTPUT.
 
   IF GV_BUILT_0400 IS INITIAL.
@@ -330,7 +350,7 @@ MODULE BUILD_SCREEN_0400 OUTPUT.
     DATA(LO_CONT_LOGO)  = LO_SPLIT_HEADER->GET_CONTAINER( ROW = 1 COLUMN = 1 ).
     DATA(LO_CONT_CHART) = LO_SPLIT_HEADER->GET_CONTAINER( ROW = 1 COLUMN = 2 ).
 
-    LO_SPLIT_HEADER->SET_COLUMN_WIDTH( ID = 1 WIDTH = 10 ). " Logo trái
+    LO_SPLIT_HEADER->SET_COLUMN_WIDTH( ID = 1 WIDTH = 15 ). " Logo trái
     LO_SPLIT_HEADER->SET_COLUMN_WIDTH( ID = 2 WIDTH = 40 ). " Chart phải
 
     "===================================================================="
@@ -393,33 +413,38 @@ ENDMODULE.
 *&---------------------------------------------------------------------*
 *& Module BUILD_SCREEN_0401 OUTPUT
 *&---------------------------------------------------------------------*
-MODULE BUILD_SCREEN_0401 OUTPUT.
+MODULE build_screen_0401 OUTPUT.
 
-  IF GV_BUILT_0401 IS INITIAL.
+  IF gv_built_0401 IS INITIAL.
 
-    "=== Container chính cho ALV ===
-    CREATE OBJECT GO_CC_MAIN_0401
+    CREATE OBJECT go_cc_main_0401
       EXPORTING
-        CONTAINER_NAME = 'CC_MAIN_0401'.
+        container_name = 'CC_MAIN_0401'.
 
-    "=== ALV Grid cho Monitoring ===
-    CREATE OBJECT GO_ALV_0401
+    CREATE OBJECT go_split_main_0401
       EXPORTING
-        I_PARENT = GO_CC_MAIN_0401.
+        parent  = go_cc_main_0401
+        rows    = 1
+        columns = 1.
 
-    IF GO_ALV_EVENT IS INITIAL.
-      CREATE OBJECT GO_ALV_EVENT.
+    go_cont_alv_0401 = go_split_main_0401->get_container(
+                         row    = 1
+                         column = 1 ).
+
+    CREATE OBJECT go_alv_0401
+      EXPORTING
+        i_parent = go_cont_alv_0401.
+
+    IF go_alv_event IS INITIAL.
+      CREATE OBJECT go_alv_event.
     ENDIF.
 
-    SET HANDLER ZCL_FA25SAP07_MON_HANDLER=>HANDLE_DOUBLE_CLICK FOR GO_ALV_0401.
+    SET HANDLER zcl_fa25sap07_mon_handler=>handle_double_click FOR go_alv_0401.
 
-    "=== Load dữ liệu ban đầu (không filter hoặc theo filter đang nhập) ===
-    PERFORM APPLY_FILTER_0401.          " chỉ build GT_MON_0401
+    PERFORM apply_filter_0401.
+    PERFORM show_monitoring_alv_0401.
 
-    "=== Lần hiển thị đầu tiên ===
-    PERFORM SHOW_MONITORING_ALV_0401.
-
-    GV_BUILT_0401 = ABAP_TRUE.
+    gv_built_0401 = abap_true.
 
   ENDIF.
 
@@ -562,14 +587,15 @@ MODULE MODIFY_SCREEN_0304 OUTPUT.
       AND GS_SA-VSBED IS NOT INITIAL
        AND GV_CURSOR_SET = ABAP_FALSE.
       CASE GD_SCREEN_MODE.
-        WHEN GC_MODE_CREATE OR GC_MODE_CHANGE.
+        WHEN GC_MODE_CREATE.
           SET CURSOR FIELD 'GS_CR-SEGMENT'.
 *          SCREEN-INPUT = '1'.
           SCREEN-REQUIRED = '1'.
 *          PERFORM SET_SEGMENT_DROPDOWN.
           GV_CURSOR_SET = ABAP_TRUE.
-*        WHEN GC_MODE_DISPLAY.
-*          SCREEN-INPUT = '0'.
+        WHEN GC_MODE_CHANGE.
+          SCREEN-INPUT = '1'.
+          SCREEN-REQUIRED = '1'.
         WHEN OTHERS.
       ENDCASE.
     ENDIF.

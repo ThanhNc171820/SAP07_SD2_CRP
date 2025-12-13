@@ -216,14 +216,9 @@ MODULE user_command_0400 INPUT.
       PERFORM create_chart_area_0400.
 
     WHEN 'CLEARFLT'.
-      gv_view_mode = 'U'.     " default user view
       CLEAR: gv_flt_reqid,
-             gv_filt_status,
-             gv_filt_date_low,
-             gv_filt_date_high,
-             gv_filt_requester,
-             gv_filt_entity,
-             gv_filt_keyword.
+             gv_flt_status,
+             GV_FLT_CREATED_BY.
 
       PERFORM refresh_alv_data_0400.
       PERFORM show_alv_report_0400.
@@ -250,13 +245,19 @@ MODULE user_command_0401 INPUT.
     WHEN 'REF'.
       PERFORM apply_filter_0401.
       CLEAR: gv_flt_date_from,
-             gv_flt_date_to.
+             gv_flt_date_to,
+             gv_flt_reqid,
+             gv_flt_bp,
+             gv_flt_created_by.
       go_alv_0401->refresh_table_display( ).
 
     WHEN 'GO'.
       PERFORM apply_filter_0401.
       CLEAR: gv_flt_date_from,
-             gv_flt_date_to.
+             gv_flt_date_to,
+             gv_flt_reqid,
+             gv_flt_bp,
+             gv_flt_created_by.
       go_alv_0401->refresh_table_display( ).
 
     WHEN 'BACK' OR 'CANC'.

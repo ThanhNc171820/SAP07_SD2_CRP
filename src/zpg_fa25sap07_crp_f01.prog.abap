@@ -166,21 +166,93 @@ FORM DOWNLOAD_TEMPLATE_FORM .
   DATA(LV_NL) = CL_ABAP_CHAR_UTILITIES=>CR_LF.
 
   DATA(LV_INSTR_TEXT) =
-    |📘 PURPOSE{ LV_NL }This template is used for Mass Upload of Business Partners.{ LV_NL }|
-    && |Please fill data in sheets: GEN, FI, SA as instructed below.{ LV_NL }{ LV_NL }|
-    && |⚙️ HOW TO USE{ LV_NL }1. Fill in all white cells only.{ LV_NL }|
-    && |2. Do not change column names or order.{ LV_NL }|
-    && |3. Mandatory fields are marked with *.{ LV_NL }|
-    && |4. After completion, upload file via "Mass Upload" screen in SAP.{ LV_NL }{ LV_NL }|
-    && |🧾 ALLOWED VALUES{ LV_NL }Country: VN, SG, TH, US{ LV_NL }|
-    && |Region: 01=HCM, 02=HN, 03=DN{ LV_NL }|
-    && |Language: EN, VI, DE, FR{ LV_NL }|
-    && |Partner Function: SP=Sold-to, SH=Ship-to, PY=Payer, BP=Bill-to{ LV_NL }{ LV_NL }|
-    && |✅ TIP: Use "GEN" for general info, "FI" for company code data, "SA" for sales area data.|.
+
+  |📘 PURPOSE{ LV_NL }| &&
+  |This template is used for Mass Upload of Business Partners (BP) into SAP.{ LV_NL }| &&
+  |Users must fill in 4 sheets: GEN, FI, SA, and CR.{ LV_NL }{ LV_NL }| &&
+
+  |⚙️ HOW TO USE{ LV_NL }| &&
+  |1. Fill in white cells only – grey cells are system-controlled.{ LV_NL }| &&
+  |2. Do not change column names, order, or sheet names.{ LV_NL }| &&
+  |3. Fields marked with * are mandatory.{ LV_NL }| &&
+  |4. One REQ_ID represents one complete BP request.{ LV_NL }| &&
+  |5. After finishing the file, upload it via ZCRP – Mass Upload in SAP.{ LV_NL }| &&
+  |6. If errors occur, correct and re-upload using Resubmit Mode.{ LV_NL }{ LV_NL }| &&
+
+  |🧾 ALLOWED VALUES{ LV_NL }| &&
+  |Country: VN, SG, TH, US{ LV_NL }| &&
+  |Region: 01=HCM, 02=HN, 03=DN{ LV_NL }| &&
+  |Language: EN, VI, DE, FR{ LV_NL }| &&
+  |Credit Segment: ZFU1 (default){ LV_NL }| &&
+  |BP Type: 1=Person, 2=Organization, 3=Group{ LV_NL }{ LV_NL }| &&
+
+  |📄 SHEET-BY-SHEET INSTRUCTIONS{ LV_NL }{ LV_NL }| &&
+
+
+  |1️⃣ GEN – General Data{ LV_NL }| &&
+  |Used to maintain central BP identity information.{ LV_NL }| &&
+  |Mandatory: BP_TYPE*, GROUPING*, CUSTOMER_ROLE*, TITLE*, STREET*, HOUSE_NUM*, POST_CODE*, CITY1*, COUNTRY*, REGION*, LANGU*, TEL_NUMBER*.{ LV_NL }| &&
+  |BP Type rules:{ LV_NL }| &&
+  |- Type 1 = Person → Title: Mr./Ms.; FIRST/LAST NAME required; NAME1-4 must be empty.{ LV_NL }| &&
+  |- Type 2 = Organization → Title: Company; NAME1 required; FIRST/LAST NAME must be empty.{ LV_NL }| &&
+  |- Type 3 = Group → Similar to Person but for group entities.{ LV_NL }| &&
+  |Postal Code, Country, Region, Language must exist in SAP master tables.{ LV_NL }| &&
+  |Email must follow valid email format; phone fields must contain only numbers and + - ( ) space.{ LV_NL }| &&
+  |Time Zone must be valid for the selected Country/Region.{ LV_NL }| &&
+  |Length limits apply to NAME, ADDRESS, PHONE, SORT fields, etc.{ LV_NL }| &&
+  |System-controlled fields (REQ_ID, CREATED_BY/AT, CHANGED_BY/AT) must not be modified.{ LV_NL }{ LV_NL }| &&
+
+
+  |2️⃣ FI – Company Code Data{ LV_NL }| &&
+  |Used to maintain Financial Customer data (FLCU00/KNB1).{ LV_NL }| &&
+  |Mandatory: BUKRS*, AKONT*.{ LV_NL }| &&
+  |BUKRS must exist in T001; AKONT must exist in allowed GL accounts.{ LV_NL }| &&
+  |Payment Terms (ZTERM) must exist in T052 if provided.{ LV_NL }| &&
+  |System-controlled fields must not be changed.{ LV_NL }{ LV_NL }| &&
+
+
+  |3️⃣ SA – Sales Area Data{ LV_NL }| &&
+  |Used to maintain Sales & Distribution customer data (FLCU01/KNVV).{ LV_NL }| &&
+  |Mandatory: VKORG*, VTWEG*, SPART*, VKBUR*, WAERS*, KALKS*, LPRIO*, VWERK*, VSBED*, INCO1*, INCO2_L*.{ LV_NL }| &&
+  |Sales Org, Dist.Channel, Division must exist in TVKO/TVTW/TSPA.{ LV_NL }| &&
+  |Sales Area combination must exist in ZCRP_WF_APPR.{ LV_NL }| &&
+  |Delivering Plant (VWERK) must exist in TVSWZ and have valid Country in T001W.{ LV_NL }| &&
+  |Delivery Priority (LPRIO) must be a 2-digit value and exist in TPRIO.{ LV_NL }| &&
+  |Incoterms must exist in TINCT.{ LV_NL }| &&
+  |Special/length rules apply for BZIRK, KDGRP, AWAHR, etc.{ LV_NL }| &&
+  |System-controlled fields must not be changed.{ LV_NL }{ LV_NL }| &&
+
+
+  |4️⃣ CR – Credit Management Data{ LV_NL }| &&
+  |Used to maintain FSCM Credit Master (UKM000 role).{ LV_NL }| &&
+  |Mandatory: SEGMENT*, LIMIT_RULE*, CHECK_RULE*, CREDIT_GROUP*.{ LV_NL }| &&
+  |All values must exist in UKM tables (CRLT_RULE, CHCK_RULE, LIMIT_RULES, CUST_GRP).{ LV_NL }| &&
+  |Limit Logic:{ LV_NL }| &&
+  |- LIMIT_DEFINED = X → LIMIT auto default 0 allowed; Valid-To auto-set +365 days.{ LV_NL }| &&
+  |- LIMIT_NOT_DEFINED = X → LIMIT and VALID-TO must be empty.{ LV_NL }| &&
+  |- Only one of the two may be selected.{ LV_NL }| &&
+  |Scoring Logic:{ LV_NL }| &&
+  |- STANDARD rule → SCORE & RISK_CLASS auto-calculated if SCORE is provided.{ LV_NL }| &&
+  |- Non-STANDARD → SCORE and RISK_CLASS must be blank (system-calculated).{ LV_NL }| &&
+  |Block Logic:{ LV_NL }| &&
+  |- If XBLOCKED = X → BLOCK_REASON required (max 2 chars).{ LV_NL }| &&
+  |- If not blocked → BLOCK_REASON must be empty.{ LV_NL }| &&
+  |Date Logic: VALID_TO cannot be in the past; RESUBMISSION_ON auto defaults +30 days.{ LV_NL }| &&
+  |System-controlled fields (REQ_ID, PARTNER, SCORING_RULE, CREATED/CHANGED) must not be modified.{ LV_NL }{ LV_NL }| &&
+
+
+  |💡 Tips{ LV_NL }| &&
+  |• Enter one row per sheet for each REQ_ID.{ LV_NL }| &&
+  |• GEN → FI → SA → CR must share the same REQ_ID.{ LV_NL }| &&
+  |• System validates formats, required fields, domain values, and cross-field logic.{ LV_NL }| &&
+  |• Incorrect data will appear in ERROR state during validation.{ LV_NL }| &&
+  |• Export Errors file to quickly fix only failed records.{ LV_NL }{ LV_NL }| &&
+
+  |✔️ This template is mandatory for BP Mass Upload.|.
 
   LO_WS_INSTR->SET_MERGE(
     IP_ROW          = 3
-    IP_ROW_TO       = 20
+    IP_ROW_TO       = 100
     IP_COLUMN_START = 1
     IP_COLUMN_END   = 5
   ).
@@ -205,7 +277,7 @@ FORM DOWNLOAD_TEMPLATE_FORM .
   APPEND 'FIRST_NAME'    TO LT_REQUIRED.
   APPEND 'LAST_NAME'     TO LT_REQUIRED.
   APPEND 'NAME1'         TO LT_REQUIRED.
-  APPEND 'NAME2'         TO LT_REQUIRED.
+*  APPEND 'NAME2'         TO LT_REQUIRED.
   APPEND 'SORT1'         TO LT_REQUIRED.
   APPEND 'STREET'        TO LT_REQUIRED.
   APPEND 'HOUSE_NUM'     TO LT_REQUIRED.
@@ -651,6 +723,8 @@ FORM SAVE_DATA USING IV_TYPE TYPE C.
       ENDIF.
 
       READ TABLE LT_GEN_DB WITH KEY REQ_ID = <GEN>-REQ_ID INTO DATA(LS_DB_GEN).
+
+      PERFORM map_gen_title_text_to_code CHANGING <GEN>-TITLE.
 
       CASE GV_UPLOAD_MODE.
         WHEN '1'.  " Upload mới
@@ -1277,7 +1351,7 @@ FORM VALIDATE_FIELD USING IV_TYPE TYPE C.
         ENDCASE.
         "--- Title logic ---
         CASE <GEN>-BP_TYPE.
-          WHEN '1' OR '3'. "Person / Group
+          WHEN '1'. "Person
             IF <GEN>-TITLE IS NOT INITIAL AND ( <GEN>-TITLE <> 'Mr.' AND <GEN>-TITLE <> 'Ms.' ).
               ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
                 IV_REQID = LV_REQID IV_FIELD = 'TITLE'
@@ -1289,6 +1363,12 @@ FORM VALIDATE_FIELD USING IV_TYPE TYPE C.
                 IV_REQID = LV_REQID IV_FIELD = 'TITLE'
                 IV_MSG   = |For Organization (Type 2), Title must be 'Company' only.| ).
             ENDIF.
+          WHEN '3'. "Group
+            IF <GEN>-TITLE <> 'Mr. and Mrs.' AND <GEN>-TITLE IS NOT INITIAL.
+              ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
+                IV_REQID = LV_REQID IV_FIELD = 'TITLE'
+                IV_MSG   = |For Group (Type 3), Title must be 'Mr. and Mrs.' only.| ).
+            ENDIF.
         ENDCASE.
 
         "--- Name logic ---
@@ -1299,21 +1379,32 @@ FORM VALIDATE_FIELD USING IV_TYPE TYPE C.
                 IV_REQID = LV_REQID IV_FIELD = 'FIRST_NAME'
                 IV_MSG   = |For Person, First and Last Name are mandatory.| ).
             ENDIF.
-            IF <GEN>-NAME1 IS NOT INITIAL OR <GEN>-NAME2 IS NOT INITIAL.
+            IF <GEN>-NAME1 IS NOT INITIAL OR <GEN>-NAME2 IS NOT INITIAL OR <GEN>-NAME3 IS NOT INITIAL OR <GEN>-NAME4 IS NOT INITIAL.
               ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
                 IV_REQID = LV_REQID IV_FIELD = 'NAME1'
-                IV_MSG   = |For Person, Name1/Name2 must be blank.| ).
+                IV_MSG   = |For Person, Name1/Name2/Name3/Name4 must be blank.| ).
             ENDIF.
-          WHEN '2' OR '3'.
+          WHEN '2'.
             IF <GEN>-NAME1 IS INITIAL.
               ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
                 IV_REQID = LV_REQID IV_FIELD = 'NAME1'
-                IV_MSG   = |For Organization/Group, Name1 is required.| ).
+                IV_MSG   = |For Organization, Name1 is required.| ).
             ENDIF.
             IF <GEN>-FIRST_NAME IS NOT INITIAL OR <GEN>-LAST_NAME IS NOT INITIAL.
               ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
                 IV_REQID = LV_REQID IV_FIELD = 'FIRST_NAME'
-                IV_MSG   = |For Organization/Group, First/Last Name must be blank.| ).
+                IV_MSG   = |For Organization, First/Last Name must be blank.| ).
+            ENDIF.
+          WHEN '3'.
+            IF <GEN>-NAME1 IS INITIAL.
+              ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
+                IV_REQID = LV_REQID IV_FIELD = 'NAME1'
+                IV_MSG   = |For Group, Name1 is required.| ).
+            ENDIF.
+            IF <GEN>-FIRST_NAME IS NOT INITIAL OR <GEN>-LAST_NAME IS NOT INITIAL OR <GEN>-NAME3 IS NOT INITIAL OR <GEN>-NAME4 IS NOT INITIAL.
+              ZCL_FA25SAP07_VALIDATOR=>ADD_ERROR(
+                IV_REQID = LV_REQID IV_FIELD = 'FIRST_NAME'
+                IV_MSG   = |For Group, First/Last Name/Name3/Name4 must be blank.| ).
             ENDIF.
         ENDCASE.
 
@@ -1322,6 +1413,10 @@ FORM VALIDATE_FIELD USING IV_TYPE TYPE C.
         ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'NAME1'      IV_VALUE = CONV STRING( <GEN>-NAME1 )                   IV_REQID = LV_REQID IV_LINE = LV_LINE ).
         ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'NAME2'      IV_VALUE = CONV STRING( <GEN>-NAME2 )      IV_MAXLEN = 40 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
         ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'NAME2'      IV_VALUE = CONV STRING( <GEN>-NAME2 )                   IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'NAME3'      IV_VALUE = CONV STRING( <GEN>-NAME3 )      IV_MAXLEN = 40 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'NAME3'      IV_VALUE = CONV STRING( <GEN>-NAME3 )                   IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'NAME4'      IV_VALUE = CONV STRING( <GEN>-NAME4 )      IV_MAXLEN = 40 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
+        ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'NAME4'      IV_VALUE = CONV STRING( <GEN>-NAME4 )                   IV_REQID = LV_REQID IV_LINE = LV_LINE ).
         ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'FIRST_NAME' IV_VALUE = CONV STRING( <GEN>-FIRST_NAME ) IV_MAXLEN = 40 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
         ZCL_FA25SAP07_VALIDATOR=>CHECK_SPECIAL( IV_FIELD = 'FIRST_NAME' IV_VALUE = CONV STRING( <GEN>-FIRST_NAME )              IV_REQID = LV_REQID IV_LINE = LV_LINE ).
         ZCL_FA25SAP07_VALIDATOR=>CHECK_LENGTH( IV_FIELD = 'LAST_NAME'  IV_VALUE = CONV STRING( <GEN>-LAST_NAME )  IV_MAXLEN = 40 IV_REQID = LV_REQID IV_LINE = LV_LINE ).
@@ -2339,7 +2434,7 @@ FORM POST_READY_LINES .
     ZCL_CRP_WF_LEAD_OBJ=>RAISE_EVENT_CREATED(
       EXPORTING
         IV_REQUEST_ID = LV_REQID
-        IV_APPROVER   = LV_APPROVER
+*        IV_APPROVER   = LV_APPROVER
 *        iv_has_credit = lv_check_cr
       IMPORTING
         ES_RETURN     = LS_RETURN ).
@@ -3048,7 +3143,7 @@ FORM SAVE_SINGLE_BP .
       ZCL_CRP_WF_LEAD_OBJ=>RAISE_EVENT_CREATED(
         EXPORTING
           IV_REQUEST_ID = GS_REQ_HDR-REQ_ID
-          IV_APPROVER   = LV_APPROVER
+*          IV_APPROVER   = LV_APPROVER
         IMPORTING
           ES_RETURN     = DATA(LS_RETURN)
       ).
@@ -3536,18 +3631,7 @@ FORM REFRESH_ALV_DATA_0400.
     READ TABLE LT_DECISION INTO DATA(LS_DEC)
          WITH KEY REQ_ID = <M>-REQ_ID.
 
-    IF SY-SUBRC = 0 AND LS_DEC-DECISION_COMMENTS IS NOT INITIAL.
-
-      IF <M>-MESSAGE_TEXT IS INITIAL.
-        <M>-MESSAGE_TEXT = LS_DEC-DECISION_COMMENTS.
-      ELSE.
-        CONCATENATE <M>-MESSAGE_TEXT
-                    ` | Note: `
-                    LS_DEC-DECISION_COMMENTS
-               INTO <M>-MESSAGE_TEXT.
-      ENDIF.
-
-    ENDIF.
+    <M>-MESSAGE_TEXT = LS_DEC-DECISION_COMMENTS.
 
     "=== Filter by keyword in message ===
     IF GV_FILT_KEYWORD IS NOT INITIAL
@@ -3570,111 +3654,116 @@ ENDFORM.
 *&---------------------------------------------------------------------*
 *& Form APPLY_FILTER_0401 (FINAL)
 *&---------------------------------------------------------------------*
-FORM APPLY_FILTER_0401.
+FORM apply_filter_0401.
 
-  DATA: LT_HDR   TYPE TABLE OF ZCUST_BP_REQ_HDR,
-        LS_WHERE TYPE STRING,
-        LV_AND   TYPE STRING.
+  DATA: lt_hdr TYPE TABLE OF zcust_bp_req_hdr.
 
-  LV_AND = ` AND `.
+  "--- RANGES DECLARATION ---
+  RANGES: r_reqid     FOR zcust_bp_req_hdr-req_id,
+          r_reqtype   FOR zcust_bp_req_hdr-req_type,
+          r_status    FOR zcust_bp_req_hdr-status,
+          r_createdby FOR zcust_bp_req_hdr-created_by,
+          r_bp        FOR zcust_bp_req_hdr-bp_number,
+          r_date      FOR zcust_bp_req_hdr-submitted_on.
 
-  "===============================================================
-  " BUILD WHERE CONDITION
-  "===============================================================
-  IF GV_FLT_REQID IS NOT INITIAL.
-    LS_WHERE = LS_WHERE && LV_AND &&
-               | req_id = '{ GV_FLT_REQID }' |.
+  "====================================================
+  " BUILD RANGES SAFELY
+  "====================================================
+  IF gv_flt_reqid IS NOT INITIAL.
+    r_reqid-sign   = 'I'.
+    r_reqid-option = 'EQ'.
+    r_reqid-low    = gv_flt_reqid.
+    APPEND r_reqid.
   ENDIF.
 
-  IF GV_FLT_REQTYPE IS NOT INITIAL.
-    LS_WHERE = LS_WHERE && LV_AND &&
-               | req_type = '{ GV_FLT_REQTYPE }' |.
+  IF gv_flt_reqtype IS NOT INITIAL.
+    r_reqtype-sign   = 'I'.
+    r_reqtype-option = 'EQ'.
+    r_reqtype-low    = gv_flt_reqtype.
+    APPEND r_reqtype.
   ENDIF.
 
-  IF GV_FLT_STATUS IS NOT INITIAL AND GV_FLT_STATUS <> 'ALL'.
-    LS_WHERE = LS_WHERE && LV_AND &&
-               | status = '{ GV_FLT_STATUS }' |.
+  IF gv_flt_status IS NOT INITIAL AND gv_flt_status <> 'ALL'.
+    r_status-sign   = 'I'.
+    r_status-option = 'EQ'.
+    r_status-low    = gv_flt_status.
+    APPEND r_status.
   ENDIF.
 
-  IF GV_FLT_CREATED_BY IS NOT INITIAL.
-    LS_WHERE = LS_WHERE && LV_AND &&
-               | created_by = '{ GV_FLT_CREATED_BY }' |.
+  IF gv_flt_created_by IS NOT INITIAL.
+    r_createdby-sign   = 'I'.
+    r_createdby-option = 'EQ'.
+    r_createdby-low    = gv_flt_created_by.
+    APPEND r_createdby.
   ENDIF.
 
-  IF GV_FLT_BP IS NOT INITIAL.
-    LS_WHERE = LS_WHERE && LV_AND &&
-               | bp_number = '{ GV_FLT_BP }' |.
+  IF gv_flt_bp IS NOT INITIAL.
+    r_bp-sign   = 'I'.
+    r_bp-option = 'EQ'.
+    r_bp-low    = gv_flt_bp.
+    APPEND r_bp.
   ENDIF.
 
-  IF GV_FLT_DATE_FROM IS NOT INITIAL.
-    LS_WHERE = LS_WHERE && LV_AND &&
-               | submitted_on >= '{ GV_FLT_DATE_FROM }' |.
+  IF gv_flt_date_from IS NOT INITIAL.
+    r_date-sign   = 'I'.
+    r_date-option = 'GE'.
+    r_date-low    = gv_flt_date_from.
+    APPEND r_date.
   ENDIF.
 
-  IF GV_FLT_DATE_TO IS NOT INITIAL.
-    LS_WHERE = LS_WHERE && LV_AND &&
-               | submitted_on <= '{ GV_FLT_DATE_TO }' |.
+  IF gv_flt_date_to IS NOT INITIAL.
+    r_date-sign   = 'I'.
+    r_date-option = 'LE'.
+    r_date-low    = gv_flt_date_to.
+    APPEND r_date.
   ENDIF.
 
-  "Xóa AND đầu tiên nếu có
-  IF LS_WHERE CS LV_AND.
-    SHIFT LS_WHERE BY 5 PLACES.
-  ENDIF.
+  "====================================================
+  " SELECT – NO STRING WHERE ANYMORE
+  "====================================================
+  SELECT *
+    FROM zcust_bp_req_hdr
+    WHERE req_id       IN @r_reqid
+      AND req_type     IN @r_reqtype
+      AND status       IN @r_status
+      AND created_by   IN @r_createdby
+      AND bp_number    IN @r_bp
+      AND submitted_on IN @r_date
+    ORDER BY created_at DESCENDING
+    INTO TABLE @lt_hdr.
 
-  "===============================================================
-  " SELECT DATA
-  "===============================================================
-  IF LS_WHERE IS INITIAL.
-    SELECT *
-      FROM ZCUST_BP_REQ_HDR
-      ORDER BY CREATED_AT DESCENDING
-      INTO TABLE @LT_HDR.
-  ELSE.
-    SELECT *
-      FROM ZCUST_BP_REQ_HDR
-      WHERE (LS_WHERE)
-      ORDER BY CREATED_AT DESCENDING
-      INTO TABLE @LT_HDR.
-  ENDIF.
+  "====================================================
+  " MAP TO ALV
+  "====================================================
+  CLEAR gt_mon_0401.
 
-  "===============================================================
-  " MAP SANG GT_MON_0401 (OUTTAB CHO ALV GRID)
-  "===============================================================
-  CLEAR GT_MON_0401.
+  LOOP AT lt_hdr ASSIGNING FIELD-SYMBOL(<hdr>).
 
-  LOOP AT LT_HDR ASSIGNING FIELD-SYMBOL(<HDR>).
+    CLEAR gs_mon_0401.
 
-    CLEAR GS_MON_0401.
+    gs_mon_0401-req_id       = <hdr>-req_id.
+    gs_mon_0401-req_type     = <hdr>-req_type.
+    gs_mon_0401-status       = <hdr>-status.
+    gs_mon_0401-created_by   = <hdr>-created_by.
+    gs_mon_0401-submitted_on = <hdr>-submitted_on.
+    gs_mon_0401-bp_number    = <hdr>-bp_number.
+    gs_mon_0401-decision_comments = <hdr>-decision_comments.
 
-    GS_MON_0401-REQ_ID            = <HDR>-REQ_ID.
-    GS_MON_0401-REQ_TYPE          = <HDR>-REQ_TYPE.
-    GS_MON_0401-STATUS            = <HDR>-STATUS.
-    GS_MON_0401-CREATED_BY        = <HDR>-CREATED_BY.
-    GS_MON_0401-SUBMITTED_ON      = <HDR>-SUBMITTED_ON.
-    GS_MON_0401-BP_NUMBER         = <HDR>-BP_NUMBER.
-    GS_MON_0401-DECISION_COMMENTS = <HDR>-DECISION_COMMENTS.
-
-    "=== ICON MAPPING ===
-    CASE <HDR>-STATUS.
-      WHEN 'READY'.
-        GS_MON_0401-ICON = ICON_LED_YELLOW.
-      WHEN 'SUBMITTED'.
-        GS_MON_0401-ICON = ICON_LED_YELLOW.
-      WHEN 'APPROVED' OR 'POSTED'.
-        GS_MON_0401-ICON = ICON_LED_GREEN.
-      WHEN 'REJECTED' OR 'ERROR' OR 'FAILED'.
-        GS_MON_0401-ICON = ICON_LED_RED.
-      WHEN OTHERS.
-        GS_MON_0401-ICON = ICON_LED_INACTIVE.
+    CASE <hdr>-status.
+      WHEN 'READY'.     gs_mon_0401-icon = icon_led_yellow.
+      WHEN 'SUBMITTED'. gs_mon_0401-icon = icon_led_yellow.
+      WHEN 'APPROVED' OR 'POSTED'. gs_mon_0401-icon = icon_led_green.
+      WHEN 'REJECTED' OR 'ERROR' OR 'FAILED'. gs_mon_0401-icon = icon_led_red.
+      WHEN OTHERS.      gs_mon_0401-icon = icon_led_inactive.
     ENDCASE.
 
-    APPEND GS_MON_0401 TO GT_MON_0401.
+    APPEND gs_mon_0401 TO gt_mon_0401.
 
   ENDLOOP.
 
-  SORT GT_MON_0401 BY REQ_ID DESCENDING.
+  SORT gt_mon_0401 BY req_id DESCENDING.
 
-  MESSAGE |Filtered: { LINES( GT_MON_0401 ) } records.| TYPE 'S'.
+  MESSAGE |Filtered: { lines( gt_mon_0401 ) } records.| TYPE 'S'.
 
 ENDFORM.
 *&---------------------------------------------------------------------*
@@ -3974,7 +4063,7 @@ FORM RESUBMIT_REQUEST .
       ZCL_CRP_WF_LEAD_OBJ=>RAISE_EVENT_CREATED(
         EXPORTING
           IV_REQUEST_ID = GS_REQ_HDR-REQ_ID
-          IV_APPROVER   = LV_APPROVER
+*          IV_APPROVER   = LV_APPROVER
         IMPORTING
           ES_RETURN     = DATA(LS_RETURN)
       ).

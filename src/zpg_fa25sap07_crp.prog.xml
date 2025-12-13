@@ -905,8 +905,8 @@
       <DESCRIPT>Customer Information</DESCRIPT>
       <TYPE>I</TYPE>
       <NEXTSCREEN>0000</NEXTSCREEN>
-      <LINES>034</LINES>
-      <COLUMNS>126</COLUMNS>
+      <LINES>036</LINES>
+      <COLUMNS>128</COLUMNS>
      </HEADER>
      <CONTAINERS>
       <RPY_DYCATT>
@@ -925,7 +925,7 @@
        <COLUMN>001</COLUMN>
        <LENGTH>100</LENGTH>
        <VISLENGTH>100</VISLENGTH>
-       <HEIGHT>006</HEIGHT>
+       <HEIGHT>008</HEIGHT>
        <FORMAT>CHAR</FORMAT>
        <REQU_ENTRY>N</REQU_ENTRY>
       </RPY_DYFATC>
@@ -1028,9 +1028,79 @@
        <CONT_TYPE>SCREEN</CONT_TYPE>
        <CONT_NAME>SCREEN</CONT_NAME>
        <TYPE>TEXT</TYPE>
+       <NAME>ZCUST_BP_STG_GEN-NAME3</NAME>
+       <LINE>005</LINE>
+       <COLUMN>003</COLUMN>
+       <LENGTH>015</LENGTH>
+       <VISLENGTH>015</VISLENGTH>
+       <HEIGHT>001</HEIGHT>
+       <FORMAT>CHAR</FORMAT>
+       <FROM_DICT>X</FROM_DICT>
+       <MODIFIC>2</MODIFIC>
+       <UP_LOWER>X</UP_LOWER>
+       <REQU_ENTRY>N</REQU_ENTRY>
+       <LABELLEFT>X</LABELLEFT>
+       <LABELRIGHT>X</LABELRIGHT>
+      </RPY_DYFATC>
+      <RPY_DYFATC>
+       <CONT_TYPE>SCREEN</CONT_TYPE>
+       <CONT_NAME>SCREEN</CONT_NAME>
+       <TYPE>TEMPLATE</TYPE>
+       <NAME>GS_GEN-NAME3</NAME>
+       <TEXT>________________________________________</TEXT>
+       <LINE>005</LINE>
+       <COLUMN>026</COLUMN>
+       <LENGTH>040</LENGTH>
+       <VISLENGTH>040</VISLENGTH>
+       <HEIGHT>001</HEIGHT>
+       <GROUP1>NME</GROUP1>
+       <FORMAT>CHAR</FORMAT>
+       <UP_LOWER>X</UP_LOWER>
+       <OUTPUT_FLD>X</OUTPUT_FLD>
+       <REQU_ENTRY>N</REQU_ENTRY>
+      </RPY_DYFATC>
+      <RPY_DYFATC>
+       <CONT_TYPE>SCREEN</CONT_TYPE>
+       <CONT_NAME>SCREEN</CONT_NAME>
+       <TYPE>TEXT</TYPE>
+       <NAME>ZCUST_BP_STG_GEN-NAME4</NAME>
+       <LINE>006</LINE>
+       <COLUMN>003</COLUMN>
+       <LENGTH>015</LENGTH>
+       <VISLENGTH>015</VISLENGTH>
+       <HEIGHT>001</HEIGHT>
+       <FORMAT>CHAR</FORMAT>
+       <FROM_DICT>X</FROM_DICT>
+       <MODIFIC>2</MODIFIC>
+       <UP_LOWER>X</UP_LOWER>
+       <REQU_ENTRY>N</REQU_ENTRY>
+       <LABELLEFT>X</LABELLEFT>
+       <LABELRIGHT>X</LABELRIGHT>
+      </RPY_DYFATC>
+      <RPY_DYFATC>
+       <CONT_TYPE>SCREEN</CONT_TYPE>
+       <CONT_NAME>SCREEN</CONT_NAME>
+       <TYPE>TEMPLATE</TYPE>
+       <NAME>GS_GEN-NAME4</NAME>
+       <TEXT>________________________________________</TEXT>
+       <LINE>006</LINE>
+       <COLUMN>026</COLUMN>
+       <LENGTH>040</LENGTH>
+       <VISLENGTH>040</VISLENGTH>
+       <HEIGHT>001</HEIGHT>
+       <GROUP1>NME</GROUP1>
+       <FORMAT>CHAR</FORMAT>
+       <UP_LOWER>X</UP_LOWER>
+       <OUTPUT_FLD>X</OUTPUT_FLD>
+       <REQU_ENTRY>N</REQU_ENTRY>
+      </RPY_DYFATC>
+      <RPY_DYFATC>
+       <CONT_TYPE>SCREEN</CONT_TYPE>
+       <CONT_NAME>SCREEN</CONT_NAME>
+       <TYPE>TEXT</TYPE>
        <NAME>%#AUTOTEXT005</NAME>
        <TEXT>Salutation</TEXT>
-       <LINE>005</LINE>
+       <LINE>007</LINE>
        <COLUMN>003</COLUMN>
        <LENGTH>010</LENGTH>
        <VISLENGTH>010</VISLENGTH>
@@ -1045,7 +1115,7 @@
        <TYPE>TEMPLATE</TYPE>
        <NAME>GS_GEN-COMPLIMENTS</NAME>
        <TEXT>____________________</TEXT>
-       <LINE>005</LINE>
+       <LINE>007</LINE>
        <COLUMN>026</COLUMN>
        <LENGTH>020</LENGTH>
        <VISLENGTH>020</VISLENGTH>
@@ -1061,7 +1131,7 @@
        <TYPE>FRAME</TYPE>
        <NAME>%#AUTOTEXT006</NAME>
        <TEXT>Search_Keyword_____________________________________________________________________________________</TEXT>
-       <LINE>007</LINE>
+       <LINE>009</LINE>
        <COLUMN>001</COLUMN>
        <LENGTH>100</LENGTH>
        <VISLENGTH>100</VISLENGTH>
@@ -1075,7 +1145,7 @@
        <TYPE>TEXT</TYPE>
        <NAME>%#AUTOTEXT007</NAME>
        <TEXT>Search_Keyword_1/2</TEXT>
-       <LINE>008</LINE>
+       <LINE>010</LINE>
        <COLUMN>003</COLUMN>
        <LENGTH>018</LENGTH>
        <VISLENGTH>018</VISLENGTH>
@@ -1090,7 +1160,7 @@
        <TYPE>TEMPLATE</TYPE>
        <NAME>GS_GEN-SORT1</NAME>
        <TEXT>?___________________</TEXT>
-       <LINE>008</LINE>
+       <LINE>010</LINE>
        <COLUMN>026</COLUMN>
        <LENGTH>020</LENGTH>
        <VISLENGTH>020</VISLENGTH>
@@ -1107,7 +1177,7 @@
        <TYPE>TEMPLATE</TYPE>
        <NAME>GS_GEN-SORT2</NAME>
        <TEXT>____________________</TEXT>
-       <LINE>008</LINE>
+       <LINE>010</LINE>
        <COLUMN>047</COLUMN>
        <LENGTH>020</LENGTH>
        <VISLENGTH>020</VISLENGTH>
@@ -1123,7 +1193,7 @@
        <TYPE>FRAME</TYPE>
        <NAME>%#AUTOTEXT008</NAME>
        <TEXT>Address_Detail_____________________________________________________________________________________</TEXT>
-       <LINE>010</LINE>
+       <LINE>012</LINE>
        <COLUMN>001</COLUMN>
        <LENGTH>100</LENGTH>
        <VISLENGTH>100</VISLENGTH>
@@ -1137,7 +1207,7 @@
        <TYPE>TEXT</TYPE>
        <NAME>%#AUTOTEXT009</NAME>
        <TEXT>Street/House_Number</TEXT>
-       <LINE>011</LINE>
+       <LINE>013</LINE>
        <COLUMN>003</COLUMN>
        <LENGTH>019</LENGTH>
        <VISLENGTH>019</VISLENGTH>
@@ -1152,7 +1222,7 @@
        <TYPE>TEMPLATE</TYPE>
        <NAME>GS_GEN-STREET</NAME>
        <TEXT>___________________________________</TEXT>
-       <LINE>011</LINE>
+       <LINE>013</LINE>
        <COLUMN>026</COLUMN>
        <LENGTH>035</LENGTH>
        <VISLENGTH>035</VISLENGTH>
@@ -1168,7 +1238,7 @@
        <TYPE>TEMPLATE</TYPE>
        <NAME>GS_GEN-HOUSE_NUM</NAME>
        <TEXT>_______</TEXT>
-       <LINE>011</LINE>
+       <LINE>013</LINE>
        <COLUMN>062</COLUMN>
        <LENGTH>007</LENGTH>
        <VISLENGTH>007</VISLENGTH>
@@ -1184,7 +1254,7 @@
        <TYPE>TEXT</TYPE>
        <NAME>%#AUTOTEXT010</NAME>
        <TEXT>District</TEXT>
-       <LINE>012</LINE>
+       <LINE>014</LINE>
        <COLUMN>003</COLUMN>
        <LENGTH>008</LENGTH>
        <VISLENGTH>008</VISLENGTH>
@@ -1199,7 +1269,7 @@
        <TYPE>TEMPLATE</TYPE>
        <NAME>GS_GEN-CITY2</NAME>
        <TEXT>_________________________________________</TEXT>
-       <LINE>012</LINE>
+       <LINE>014</LINE>
        <COLUMN>026</COLUMN>
        <LENGTH>041</LENGTH>
        <VISLENGTH>041</VISLENGTH>
@@ -1215,7 +1285,7 @@
        <TYPE>TEXT</TYPE>
        <NAME>%#AUTOTEXT011</NAME>
        <TEXT>Postal_Code/City</TEXT>
-       <LINE>013</LINE>
+       <LINE>015</LINE>
        <COLUMN>003</COLUMN>
        <LENGTH>016</LENGTH>
        <VISLENGTH>016</VISLENGTH>
@@ -1230,7 +1300,7 @@
        <TYPE>TEMPLATE</TYPE>
        <NAME>GS_GEN-POST_CODE</NAME>
        <TEXT>_________</TEXT>
-       <LINE>013</LINE>
+       <LINE>015</LINE>
        <COLUMN>026</COLUMN>
        <LENGTH>009</LENGTH>
        <VISLENGTH>009</VISLENGTH>
@@ -1246,7 +1316,7 @@
        <TYPE>TEMPLATE</TYPE>
        <NAME>GS_GEN-CITY1</NAME>
        <TEXT>________________________________________________</TEXT>
-       <LINE>013</LINE>
+       <LINE>015</LINE>
        <COLUMN>036</COLUMN>
        <LENGTH>048</LENGTH>
        <VISLENGTH>048</VISLENGTH>
@@ -1262,7 +1332,7 @@
        <TYPE>TEXT</TYPE>
        <NAME>%#AUTOTEXT012</NAME>
        <TEXT>Country/Region</TEXT>
-       <LINE>014</LINE>
+       <LINE>016</LINE>
        <COLUMN>003</COLUMN>
        <LENGTH>014</LENGTH>
        <VISLENGTH>014</VISLENGTH>
@@ -1277,7 +1347,7 @@
        <TYPE>TEMPLATE</TYPE>
        <NAME>GS_GEN-COUNTRY</NAME>
        <TEXT>___</TEXT>
-       <LINE>014</LINE>
+       <LINE>016</LINE>
        <COLUMN>026</COLUMN>
        <LENGTH>003</LENGTH>
        <VISLENGTH>003</VISLENGTH>
@@ -1293,7 +1363,7 @@
        <TYPE>TEMPLATE</TYPE>
        <NAME>GV_CTRY_NAME</NAME>
        <TEXT>_______________</TEXT>
-       <LINE>014</LINE>
+       <LINE>016</LINE>
        <COLUMN>033</COLUMN>
        <LENGTH>015</LENGTH>
        <VISLENGTH>015</VISLENGTH>
@@ -1309,7 +1379,7 @@
        <TYPE>TEXT</TYPE>
        <NAME>%#AUTOTEXT013</NAME>
        <TEXT>Region</TEXT>
-       <LINE>014</LINE>
+       <LINE>016</LINE>
        <COLUMN>053</COLUMN>
        <LENGTH>006</LENGTH>
        <VISLENGTH>006</VISLENGTH>
@@ -1324,7 +1394,7 @@
        <TYPE>TEMPLATE</TYPE>
        <NAME>GS_GEN-REGION</NAME>
        <TEXT>___</TEXT>
-       <LINE>014</LINE>
+       <LINE>016</LINE>
        <COLUMN>062</COLUMN>
        <LENGTH>003</LENGTH>
        <VISLENGTH>003</VISLENGTH>
@@ -1340,7 +1410,7 @@
        <TYPE>TEMPLATE</TYPE>
        <NAME>GV_REGION_NAME</NAME>
        <TEXT>_______________</TEXT>
-       <LINE>014</LINE>
+       <LINE>016</LINE>
        <COLUMN>069</COLUMN>
        <LENGTH>015</LENGTH>
        <VISLENGTH>015</VISLENGTH>
@@ -1356,7 +1426,7 @@
        <TYPE>TEXT</TYPE>
        <NAME>%#AUTOTEXT014</NAME>
        <TEXT>Time_Zone</TEXT>
-       <LINE>015</LINE>
+       <LINE>017</LINE>
        <COLUMN>003</COLUMN>
        <LENGTH>009</LENGTH>
        <VISLENGTH>009</VISLENGTH>
@@ -1371,7 +1441,7 @@
        <TYPE>TEMPLATE</TYPE>
        <NAME>GS_GEN-TIME_ZONE</NAME>
        <TEXT>_______</TEXT>
-       <LINE>015</LINE>
+       <LINE>017</LINE>
        <COLUMN>026</COLUMN>
        <LENGTH>007</LENGTH>
        <VISLENGTH>007</VISLENGTH>
@@ -1387,7 +1457,7 @@
        <TYPE>TEXT</TYPE>
        <NAME>%#AUTOTEXT015</NAME>
        <TEXT>Tax_Juris.</TEXT>
-       <LINE>015</LINE>
+       <LINE>017</LINE>
        <COLUMN>047</COLUMN>
        <LENGTH>010</LENGTH>
        <VISLENGTH>010</VISLENGTH>
@@ -1402,7 +1472,7 @@
        <TYPE>TEMPLATE</TYPE>
        <NAME>GS_GEN-TAXJURCODE</NAME>
        <TEXT>_______________</TEXT>
-       <LINE>015</LINE>
+       <LINE>017</LINE>
        <COLUMN>062</COLUMN>
        <LENGTH>015</LENGTH>
        <VISLENGTH>015</VISLENGTH>
@@ -1418,7 +1488,7 @@
        <TYPE>FRAME</TYPE>
        <NAME>%#AUTOTEXT016</NAME>
        <TEXT>Communication______________________________________________________________________________________</TEXT>
-       <LINE>017</LINE>
+       <LINE>019</LINE>
        <COLUMN>001</COLUMN>
        <LENGTH>100</LENGTH>
        <VISLENGTH>100</VISLENGTH>
@@ -1432,7 +1502,7 @@
        <TYPE>TEXT</TYPE>
        <NAME>%#AUTOTEXT017</NAME>
        <TEXT>Language</TEXT>
-       <LINE>018</LINE>
+       <LINE>020</LINE>
        <COLUMN>003</COLUMN>
        <LENGTH>008</LENGTH>
        <VISLENGTH>008</VISLENGTH>
@@ -1448,7 +1518,7 @@
        <NAME>GS_LANGUA</NAME>
        <TEXT>____________________</TEXT>
        <DROPDOWN>K</DROPDOWN>
-       <LINE>018</LINE>
+       <LINE>020</LINE>
        <COLUMN>026</COLUMN>
        <LENGTH>020</LENGTH>
        <VISLENGTH>022</VISLENGTH>
@@ -1464,7 +1534,7 @@
        <TYPE>TEXT</TYPE>
        <NAME>%#AUTOTEXT018</NAME>
        <TEXT>Telephone</TEXT>
-       <LINE>019</LINE>
+       <LINE>021</LINE>
        <COLUMN>003</COLUMN>
        <LENGTH>009</LENGTH>
        <VISLENGTH>009</VISLENGTH>
@@ -1479,7 +1549,7 @@
        <TYPE>TEMPLATE</TYPE>
        <NAME>GS_GEN-TEL_NUMBER</NAME>
        <TEXT>____________________</TEXT>
-       <LINE>019</LINE>
+       <LINE>021</LINE>
        <COLUMN>026</COLUMN>
        <LENGTH>020</LENGTH>
        <VISLENGTH>020</VISLENGTH>
@@ -1495,7 +1565,7 @@
        <TYPE>TEXT</TYPE>
        <NAME>%#AUTOTEXT019</NAME>
        <TEXT>Mobile_phone</TEXT>
-       <LINE>020</LINE>
+       <LINE>022</LINE>
        <COLUMN>003</COLUMN>
        <LENGTH>012</LENGTH>
        <VISLENGTH>012</VISLENGTH>
@@ -1510,7 +1580,7 @@
        <TYPE>TEMPLATE</TYPE>
        <NAME>GS_GEN-MOB_NUMBER</NAME>
        <TEXT>____________________</TEXT>
-       <LINE>020</LINE>
+       <LINE>022</LINE>
        <COLUMN>026</COLUMN>
        <LENGTH>020</LENGTH>
        <VISLENGTH>020</VISLENGTH>
@@ -1526,7 +1596,7 @@
        <TYPE>TEXT</TYPE>
        <NAME>%#AUTOTEXT020</NAME>
        <TEXT>Fax</TEXT>
-       <LINE>021</LINE>
+       <LINE>023</LINE>
        <COLUMN>003</COLUMN>
        <LENGTH>003</LENGTH>
        <VISLENGTH>003</VISLENGTH>
@@ -1541,7 +1611,7 @@
        <TYPE>TEMPLATE</TYPE>
        <NAME>GS_GEN-FAX_NUMBER</NAME>
        <TEXT>____________________</TEXT>
-       <LINE>021</LINE>
+       <LINE>023</LINE>
        <COLUMN>026</COLUMN>
        <LENGTH>020</LENGTH>
        <VISLENGTH>020</VISLENGTH>
@@ -1557,7 +1627,7 @@
        <TYPE>TEXT</TYPE>
        <NAME>%#AUTOTEXT021</NAME>
        <TEXT>Email</TEXT>
-       <LINE>022</LINE>
+       <LINE>024</LINE>
        <COLUMN>003</COLUMN>
        <LENGTH>005</LENGTH>
        <VISLENGTH>005</VISLENGTH>
@@ -1572,7 +1642,7 @@
        <TYPE>TEMPLATE</TYPE>
        <NAME>GS_GEN-EMAIL</NAME>
        <TEXT>_________________________________________________________</TEXT>
-       <LINE>022</LINE>
+       <LINE>024</LINE>
        <COLUMN>026</COLUMN>
        <LENGTH>057</LENGTH>
        <VISLENGTH>057</VISLENGTH>
@@ -1588,7 +1658,7 @@
        <TYPE>FRAME</TYPE>
        <NAME>%#AUTOTEXT023</NAME>
        <TEXT>Credit_Score_______________________________________________________________________________________</TEXT>
-       <LINE>024</LINE>
+       <LINE>026</LINE>
        <COLUMN>001</COLUMN>
        <LENGTH>100</LENGTH>
        <VISLENGTH>100</VISLENGTH>
@@ -1601,7 +1671,7 @@
        <CONT_NAME>SCREEN</CONT_NAME>
        <TYPE>TEXT</TYPE>
        <NAME>UKMBP_CMS-LIMIT_RULE</NAME>
-       <LINE>025</LINE>
+       <LINE>027</LINE>
        <COLUMN>003</COLUMN>
        <LENGTH>015</LENGTH>
        <VISLENGTH>015</VISLENGTH>
@@ -1621,7 +1691,7 @@
        <NAME>GS_CR-LIMIT_RULE</NAME>
        <TEXT>______________________________</TEXT>
        <DROPDOWN>K</DROPDOWN>
-       <LINE>025</LINE>
+       <LINE>027</LINE>
        <COLUMN>019</COLUMN>
        <LENGTH>030</LENGTH>
        <VISLENGTH>032</VISLENGTH>
@@ -1637,7 +1707,7 @@
        <CONT_NAME>SCREEN</CONT_NAME>
        <TYPE>TEXT</TYPE>
        <NAME>UKMBP_CMS-OWN_RATING</NAME>
-       <LINE>027</LINE>
+       <LINE>029</LINE>
        <COLUMN>003</COLUMN>
        <LENGTH>015</LENGTH>
        <VISLENGTH>015</VISLENGTH>
@@ -1652,9 +1722,9 @@
        <CONT_TYPE>SCREEN</CONT_TYPE>
        <CONT_NAME>SCREEN</CONT_NAME>
        <TYPE>TEMPLATE</TYPE>
-       <NAME>GS_SA-SCORE</NAME>
+       <NAME>GS_CR-SCORE</NAME>
        <TEXT>__________</TEXT>
-       <LINE>027</LINE>
+       <LINE>029</LINE>
        <COLUMN>019</COLUMN>
        <LENGTH>010</LENGTH>
        <VISLENGTH>010</VISLENGTH>
@@ -1669,7 +1739,7 @@
        <CONT_NAME>SCREEN</CONT_NAME>
        <TYPE>TEXT</TYPE>
        <NAME>UKMBP_CMS-RATING_VAL_DATE</NAME>
-       <LINE>027</LINE>
+       <LINE>029</LINE>
        <COLUMN>036</COLUMN>
        <LENGTH>015</LENGTH>
        <VISLENGTH>015</VISLENGTH>
@@ -1686,7 +1756,7 @@
        <TYPE>TEMPLATE</TYPE>
        <NAME>GS_CR-VALID_TO</NAME>
        <TEXT>__________</TEXT>
-       <LINE>027</LINE>
+       <LINE>029</LINE>
        <COLUMN>052</COLUMN>
        <LENGTH>010</LENGTH>
        <VISLENGTH>010</VISLENGTH>
@@ -1701,7 +1771,7 @@
        <CONT_NAME>SCREEN</CONT_NAME>
        <TYPE>TEXT</TYPE>
        <NAME>UKMBP_CMS-RATING_CHG_DATE</NAME>
-       <LINE>027</LINE>
+       <LINE>029</LINE>
        <COLUMN>066</COLUMN>
        <LENGTH>015</LENGTH>
        <VISLENGTH>015</VISLENGTH>
@@ -1718,7 +1788,7 @@
        <TYPE>TEMPLATE</TYPE>
        <NAME>GS_CR-RATING_CHG_DATE</NAME>
        <TEXT>__________</TEXT>
-       <LINE>027</LINE>
+       <LINE>029</LINE>
        <COLUMN>082</COLUMN>
        <LENGTH>010</LENGTH>
        <VISLENGTH>010</VISLENGTH>
@@ -1733,7 +1803,7 @@
        <CONT_NAME>SCREEN</CONT_NAME>
        <TYPE>TEXT</TYPE>
        <NAME>UKMBP_CMS-RISK_CLASS</NAME>
-       <LINE>028</LINE>
+       <LINE>030</LINE>
        <COLUMN>003</COLUMN>
        <LENGTH>015</LENGTH>
        <VISLENGTH>015</VISLENGTH>
@@ -1753,7 +1823,7 @@
        <NAME>GS_CR-RISK_CLASS</NAME>
        <TEXT>___</TEXT>
        <DROPDOWN>K</DROPDOWN>
-       <LINE>028</LINE>
+       <LINE>030</LINE>
        <COLUMN>019</COLUMN>
        <LENGTH>003</LENGTH>
        <VISLENGTH>025</VISLENGTH>
@@ -1768,7 +1838,7 @@
        <CONT_NAME>SCREEN</CONT_NAME>
        <TYPE>TEXT</TYPE>
        <NAME>UKMBP_CMS-CHECK_RULE</NAME>
-       <LINE>030</LINE>
+       <LINE>032</LINE>
        <COLUMN>003</COLUMN>
        <LENGTH>015</LENGTH>
        <VISLENGTH>015</VISLENGTH>
@@ -1788,7 +1858,7 @@
        <NAME>GS_CR-CHECK_RULE</NAME>
        <TEXT>______________________________</TEXT>
        <DROPDOWN>K</DROPDOWN>
-       <LINE>030</LINE>
+       <LINE>032</LINE>
        <COLUMN>019</COLUMN>
        <LENGTH>030</LENGTH>
        <VISLENGTH>030</VISLENGTH>
@@ -1805,7 +1875,7 @@
        <TYPE>TEMPLATE</TYPE>
        <NAME>GV_CHECK_RULE</NAME>
        <TEXT>________________________________________________</TEXT>
-       <LINE>030</LINE>
+       <LINE>032</LINE>
        <COLUMN>051</COLUMN>
        <LENGTH>048</LENGTH>
        <VISLENGTH>048</VISLENGTH>
@@ -1820,7 +1890,7 @@
        <CONT_NAME>SCREEN</CONT_NAME>
        <TYPE>TEXT</TYPE>
        <NAME>UKMBP_CMS-CREDIT_GROUP</NAME>
-       <LINE>032</LINE>
+       <LINE>034</LINE>
        <COLUMN>003</COLUMN>
        <LENGTH>015</LENGTH>
        <VISLENGTH>015</VISLENGTH>
@@ -1840,7 +1910,7 @@
        <NAME>GS_CR-CREDIT_GROUP</NAME>
        <TEXT>_________________________</TEXT>
        <DROPDOWN>K</DROPDOWN>
-       <LINE>032</LINE>
+       <LINE>034</LINE>
        <COLUMN>019</COLUMN>
        <LENGTH>025</LENGTH>
        <VISLENGTH>027</VISLENGTH>
@@ -1873,7 +1943,7 @@
       <TYPE>I</TYPE>
       <NEXTSCREEN>0000</NEXTSCREEN>
       <LINES>051</LINES>
-      <COLUMNS>119</COLUMNS>
+      <COLUMNS>120</COLUMNS>
      </HEADER>
      <CONTAINERS>
       <RPY_DYCATT>
@@ -2691,7 +2761,7 @@
        <LENGTH>004</LENGTH>
        <VISLENGTH>004</VISLENGTH>
        <HEIGHT>001</HEIGHT>
-       <GROUP1>GR1</GROUP1>
+       <GROUP1>RQ2</GROUP1>
        <FORMAT>CHAR</FORMAT>
        <OUTPUT_FLD>X</OUTPUT_FLD>
        <REQU_ENTRY>N</REQU_ENTRY>
@@ -3708,7 +3778,7 @@
       <TYPE>N</TYPE>
       <NEXTSCREEN>0401</NEXTSCREEN>
       <LINES>034</LINES>
-      <COLUMNS>184</COLUMNS>
+      <COLUMNS>185</COLUMNS>
      </HEADER>
      <CONTAINERS>
       <RPY_DYCATT>
@@ -3911,6 +3981,7 @@
        <FORMAT>CHAR</FORMAT>
        <INPUT_FLD>X</INPUT_FLD>
        <OUTPUT_FLD>X</OUTPUT_FLD>
+       <MATCHCODE>/PLMB/SEA_COLLECTIVE_USERNAME</MATCHCODE>
       </RPY_DYFATC>
       <RPY_DYFATC>
        <CONT_TYPE>SCREEN</CONT_TYPE>
@@ -3979,7 +4050,7 @@
       <DESCRIPT>Changed Log Overview</DESCRIPT>
       <TYPE>N</TYPE>
       <NEXTSCREEN>0411</NEXTSCREEN>
-      <LINES>034</LINES>
+      <LINES>030</LINES>
       <COLUMNS>184</COLUMNS>
      </HEADER>
      <CONTAINERS>
@@ -3993,8 +4064,8 @@
        <ELEMENT_OF>SCREEN</ELEMENT_OF>
        <LINE>007</LINE>
        <COLUMN>001</COLUMN>
-       <LENGTH>182</LENGTH>
-       <HEIGHT>028</HEIGHT>
+       <LENGTH>133</LENGTH>
+       <HEIGHT>023</HEIGHT>
       </RPY_DYCATT>
      </CONTAINERS>
      <FIELDS>
@@ -4529,8 +4600,8 @@
       <TEXT_NAME>ICON_CHANGE</TEXT_NAME>
       <ICON_ID>@0Z@</ICON_ID>
       <FUN_TEXT>Revise</FUN_TEXT>
-      <ICON_TEXT>Revise</ICON_TEXT>
-      <INFO_TEXT>Revise</INFO_TEXT>
+      <ICON_TEXT>Rework</ICON_TEXT>
+      <INFO_TEXT>Rework</INFO_TEXT>
      </RSMPE_FUNT>
      <RSMPE_FUNT>
       <CODE>SAVE</CODE>

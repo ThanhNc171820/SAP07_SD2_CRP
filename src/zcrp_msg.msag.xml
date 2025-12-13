@@ -270,7 +270,7 @@
      <SPRSL>E</SPRSL>
      <ARBGB>ZCRP_MSG</ARBGB>
      <MSGNR>043</MSGNR>
-     <TEXT>DEBUG CURRENT REQ = &amp;1.</TEXT>
+     <TEXT>Open this Request ID successfully</TEXT>
     </T100>
     <T100>
      <SPRSL>E</SPRSL>
@@ -451,6 +451,18 @@
      <ARBGB>ZCRP_MSG</ARBGB>
      <MSGNR>073</MSGNR>
      <TEXT>SmartForm execution failed.</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>074</MSGNR>
+     <TEXT>Score must be in range 0 -&gt; 100!</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>ZCRP_MSG</ARBGB>
+     <MSGNR>075</MSGNR>
+     <TEXT>Valid to field can not be the date in past!</TEXT>
     </T100>
    </T100>
   </asx:values>

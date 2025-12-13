@@ -1,4 +1,4 @@
-class zcl_crp_wf_runtime definition
+class ZCL_CRP_WF_RUNTIME definition
   public
   inheriting from CL_SWF_FLEX_IFS_RUN_APPL_BASE
   final
@@ -29,7 +29,6 @@ public section.
   constants:
     gc_agent_prefix TYPE c LENGTH 2 value 'US' ##NO_TEXT.
 
-  class-methods CLASS_CONSTRUCTOR .
     "--- Public Methods ---
   methods APPROVE
     importing
@@ -54,73 +53,66 @@ public section.
     redefinition .
   PROTECTED SECTION.
 
-  PRIVATE SECTION.
-    DATA mo_leading_object TYPE REF TO zcl_crp_wf_lead_obj.
-    DATA mv_request_id TYPE zcust_bp_req_hdr-req_id.
+private section.
+
+  data MO_LEADING_OBJECT type ref to ZCL_CRP_WF_LEAD_OBJ .
+  data MV_REQUEST_ID type ZCUST_BP_REQ_HDR-REQ_ID .
 
     "--- Private Helper Methods ---
-    METHODS get_leading_object
-      IMPORTING
-        io_context        TYPE REF TO if_swf_flex_run_context
-      RETURNING
-        VALUE(ro_leading) TYPE REF TO zcl_crp_wf_lead_obj
-      RAISING
-        cx_swf_flex_ifs_run_exception.
-
-    METHODS get_task_result
-      IMPORTING
-        io_activity       TYPE REF TO if_swf_flex_ifs_run_activity
-        io_context        TYPE REF TO if_swf_flex_run_context
-      EXPORTING
-        ev_outcome        TYPE string
-        ev_comment        TYPE string
-        ev_actual_agent   TYPE syuname
-      RAISING
-        cx_swf_flex_ifs_run_exception.
-
-    METHODS process_outcome
-      IMPORTING
-        iv_outcome         TYPE string
-        iv_comment         TYPE string
-        iv_actual_agent    TYPE syuname
-      EXPORTING
-        es_return          TYPE bapiret2
-      RAISING
-        cx_swf_flex_ifs_run_exception.
-
-    METHODS send_notification
-      IMPORTING
-        iv_action      TYPE string
-        iv_bp_number   TYPE bu_partner OPTIONAL
-        iv_agent       TYPE syuname
-        is_return      TYPE bapiret2.
-
-    METHODS update_request_status
-      IMPORTING
-        iv_status          TYPE string
-        iv_decision_reason TYPE string OPTIONAL
-        iv_actual_agent    TYPE syuname OPTIONAL
-        iv_bp_number       TYPE bu_partner OPTIONAL
-      EXPORTING
-        es_return          TYPE bapiret2.
-
-    METHODS create_business_partner
-      EXPORTING
-        ev_partner TYPE bu_partner
-        es_return  TYPE bapiret2.
-
-    METHODS normalize_agent_name
-      IMPORTING
-        iv_agent_raw   TYPE string
-      RETURNING
-        VALUE(rv_user) TYPE syuname.
-
-    METHODS raise_workflow_exception
-      IMPORTING
-        iv_message TYPE string
-      RAISING
-        cx_swf_flex_ifs_run_exception.
-
+  methods GET_LEADING_OBJECT
+    importing
+      !IO_CONTEXT type ref to IF_SWF_FLEX_RUN_CONTEXT
+    returning
+      value(RO_LEADING) type ref to ZCL_CRP_WF_LEAD_OBJ
+    raising
+      CX_SWF_FLEX_IFS_RUN_EXCEPTION .
+  methods GET_TASK_RESULT
+    importing
+      !IO_ACTIVITY type ref to IF_SWF_FLEX_IFS_RUN_ACTIVITY
+      !IO_CONTEXT type ref to IF_SWF_FLEX_RUN_CONTEXT
+    exporting
+      !EV_OUTCOME type STRING
+      !EV_COMMENT type STRING
+      !EV_ACTUAL_AGENT type SYUNAME
+    raising
+      CX_SWF_FLEX_IFS_RUN_EXCEPTION .
+  methods PROCESS_OUTCOME
+    importing
+      !IV_OUTCOME type STRING
+      !IV_COMMENT type STRING
+      !IV_ACTUAL_AGENT type SYUNAME
+    exporting
+      !ES_RETURN type BAPIRET2
+    raising
+      CX_SWF_FLEX_IFS_RUN_EXCEPTION .
+  methods SEND_NOTIFICATION
+    importing
+      !IV_ACTION type STRING
+      !IV_BP_NUMBER type BU_PARTNER optional
+      !IV_AGENT type SYUNAME
+      !IS_RETURN type BAPIRET2 .
+  methods UPDATE_REQUEST_STATUS
+    importing
+      !IV_STATUS type STRING
+      !IV_DECISION_REASON type STRING optional
+      !IV_ACTUAL_AGENT type SYUNAME optional
+      !IV_BP_NUMBER type BU_PARTNER optional
+    exporting
+      !ES_RETURN type BAPIRET2 .
+  methods CREATE_BUSINESS_PARTNER
+    exporting
+      !EV_PARTNER type BU_PARTNER
+      !ES_RETURN type BAPIRET2 .
+  methods NORMALIZE_AGENT_NAME
+    importing
+      !IV_AGENT_RAW type STRING
+    returning
+      value(RV_USER) type SYUNAME .
+  methods RAISE_WORKFLOW_EXCEPTION
+    importing
+      !IV_MESSAGE type STRING
+    raising
+      CX_SWF_FLEX_IFS_RUN_EXCEPTION .
 ENDCLASS.
 
 
@@ -219,10 +211,6 @@ CLASS ZCL_CRP_WF_RUNTIME IMPLEMENTATION.
     ENDTRY.
 
   ENDMETHOD.
-
-
-  method CLASS_CONSTRUCTOR.
-  endmethod.
 
 
   METHOD create_business_partner.
@@ -474,16 +462,44 @@ CLASS ZCL_CRP_WF_RUNTIME IMPLEMENTATION.
     DATA(lv_decider) = COND syuname( WHEN iv_actual_agent IS NOT INITIAL
                                      THEN iv_actual_agent
                                      ELSE sy-uname ).
+    DATA lv_decided_datetime TYPE char19.
+
+    DATA lv_date TYPE char10.
+    DATA lv_time TYPE char08.
+
+    WRITE sy-datum TO lv_date DD/MM/YYYY.
+    WRITE sy-uzeit TO lv_time.
+
+    CONCATENATE lv_date lv_time INTO lv_decided_datetime SEPARATED BY space.
 
     UPDATE zcust_bp_req_hdr
       SET status = @iv_status,
           decision_comments = @iv_decision_reason,
           decided_by = @lv_decider,
-          decided_on = @sy-uzeit,
+          decided_on = @lv_decided_datetime,
           bp_number = @iv_bp_number
       WHERE req_id = @mv_request_id.
 
-    IF sy-subrc = 0.
+    DATA(lv_subrc_hdr) = sy-subrc.
+
+    IF lv_subrc_hdr = 0.
+
+      UPDATE zcust_bp_stg_cr
+        SET status = @iv_status
+        WHERE req_id = @mv_request_id.
+
+      UPDATE zcust_bp_stg_fi
+        SET status = @iv_status
+        WHERE req_id = @mv_request_id.
+
+      UPDATE zcust_bp_stg_gen
+        SET status = @iv_status
+        WHERE req_id = @mv_request_id.
+
+      UPDATE zcust_bp_stg_sa
+        SET status = @iv_status
+        WHERE req_id = @mv_request_id.
+
       CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'
         EXPORTING
           wait = abap_true.

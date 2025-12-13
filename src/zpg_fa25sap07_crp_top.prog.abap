@@ -3,6 +3,7 @@
 *&---------------------------------------------------------------------*
 TABLES: BS001, RF02D, SSCRFIELDS, T001, ukmcred_sgm0c.
 CLASS LCL_EVENT_HANDLER DEFINITION DEFERRED.
+CLASS lcl_html_handler DEFINITION DEFERRED.
 TYPE-POOLS: ICON, LVC.
 
 
@@ -88,6 +89,8 @@ TYPES: BEGIN OF TY_GEN_ALV,
          LAST_NAME       TYPE NAME_LAST,
          NAME1           TYPE BU_NAMEOR1,
          NAME2           TYPE BU_NAMEOR2,
+         NAME3           TYPE BU_NAMEOR3,
+         NAME4           TYPE BU_NAMEOR4,
          COMPLIMENTS     TYPE BU_TITLE_LET,
          SORT1           TYPE BU_SORT1_TXT,
          SORT2           TYPE BU_SORT2_TXT,
@@ -393,6 +396,7 @@ DATA: GV_CUR TYPE UKMCRED_SGM0C-CURRENCY,
 "-----------------------------------------Overview data-----------------------------------------------------------------------"
 "----------------------Data for screen 400 401 411----------------------"
 DATA: go_doc_chart TYPE REF TO cl_dd_document.
+DATA go_html_handler TYPE REF TO lcl_html_handler.
 "======================================================================
 "   GLOBAL VARIABLES & CONTROL FLAGS
 "======================================================================
@@ -432,7 +436,9 @@ DATA: GT_REPORT TYPE STANDARD TABLE OF TY_REPORT WITH EMPTY KEY.
 
 "--- GUI Layout Objects ---
 DATA: GO_CC_MAIN_0401 TYPE REF TO CL_GUI_CUSTOM_CONTAINER,
-      GO_ALV_0401     TYPE REF TO CL_GUI_ALV_GRID.
+      GO_ALV_0401     TYPE REF TO CL_GUI_ALV_GRID,
+      GO_SPLIT_MAIN_0401 TYPE REF TO CL_GUI_SPLITTER_CONTAINER,
+      GO_CONT_ALV_0401   TYPE REF TO CL_GUI_CONTAINER.
 
 "--- Dataset cho Monitoring (ALV outtab) ---
 TYPES: BEGIN OF TY_MON_0401,
@@ -443,7 +449,7 @@ TYPES: BEGIN OF TY_MON_0401,
          BP_NUMBER         TYPE BU_PARTNER,
          CREATED_BY        TYPE SYUNAME,
          SUBMITTED_ON      TYPE ERDAT,
-         DECISION_COMMENTS TYPE C LENGTH 255,
+         DECISION_COMMENTS TYPE string,
        END OF TY_MON_0401.
 
 DATA: GT_MON_0401 TYPE STANDARD TABLE OF TY_MON_0401,
